@@ -39,6 +39,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { createPublicKey, type KeyObject } from 'node:crypto';
 import {
   CLAIM_CLASSES,
   validateRecordAndProfile,
@@ -71,6 +72,40 @@ import type { FullReceipt, WireInclusionProof } from '../ops/index.js';
 
 /** Lowercase 64-char hex SHA-256 — the only digest form AWP uses. */
 const SHA256_HEX = /^[a-f0-9]{64}$/;
+
+/**
+ * Normalize any accepted public-key form (KeyObject, raw 32 bytes, base64
+ * string, PEM string) to the raw 32-byte Ed25519 key for bytewise comparison.
+ * Hardening helper for pin-or-fail checks.
+ */
+function publicKeyToRaw32(key: PublicKeyInput): Uint8Array {
+  if (typeof key === 'string') {
+    const trimmed = key.trim();
+    if (trimmed.includes('BEGIN')) {
+      const der = createPublicKey(trimmed).export({ type: 'spki', format: 'der' }) as Buffer;
+      return new Uint8Array(der.subarray(der.length - 32));
+    }
+    const raw = Buffer.from(trimmed, 'base64');
+    if (raw.length !== 32) throw new Error(`Ed25519 raw key must be 32 bytes (got ${raw.length})`);
+    return new Uint8Array(raw);
+  }
+  if (key instanceof Uint8Array) {
+    if (key.length !== 32) throw new Error(`Ed25519 raw key must be 32 bytes (got ${key.length})`);
+    return key;
+  }
+  // KeyObject
+  const ko = key as KeyObject;
+  const der = ko.export({ type: 'spki', format: 'der' }) as Buffer;
+  return new Uint8Array(der.subarray(der.length - 32));
+}
+
+/** Constant-time-ish bytewise equality for two same-length byte strings. */
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
+  return diff === 0;
+}
 
 /**
  * One named check outcome. `ok` is the pass/fail; `reason` is always a
@@ -319,6 +354,11 @@ export function recordLeafBytes(record: WitnessRecord): Uint8Array {
  * @param wire - The wire inclusion proof from the receipt.
  * @returns `{ ok, proof }` or `{ ok: false, reason }`.
  */
+/** Hardening caps (F4 DoS class): tree sizes and proof depths are bounded. */
+const MAX_TREE_SIZE = 2 ** 40;
+/** Max siblings (audit-path length) — a proof deeper than any real log. */
+const MAX_SIBLINGS = 64;
+
 function parseWireInclusion(
   wire: WireInclusionProof,
 ): { ok: true; proof: InclusionProof } | { ok: false; reason: string } {
@@ -328,11 +368,26 @@ function parseWireInclusion(
   if (!Number.isInteger(wire.treeSize) || wire.treeSize < 1 || wire.leafIndex >= wire.treeSize) {
     return { ok: false, reason: 'inclusion.treeSize must be a positive integer greater than leafIndex' };
   }
+  // HARDENING (F4): tree size must be a sane integer no attacker can use to
+  // force absurd work, and the sibling count must EQUAL the RFC 9162 audit-path
+  // depth for (leafIndex, treeSize) — extra siblings are a work flood that
+  // would otherwise be hashed before failing on the root.
+  if (wire.treeSize > MAX_TREE_SIZE) {
+    return { ok: false, reason: `inclusion.treeSize exceeds the accepted maximum 2^40 (got ${wire.treeSize})` };
+  }
   if (!SHA256_HEX.test(wire.leafHash)) {
     return { ok: false, reason: 'inclusion.leafHash is not a lowercase 64-char hex SHA-256' };
   }
   if (!Array.isArray(wire.siblings)) {
     return { ok: false, reason: 'inclusion.siblings must be an array' };
+  }
+  if (wire.siblings.length > MAX_SIBLINGS) {
+    return { ok: false, reason: `inclusion.siblings length ${wire.siblings.length} exceeds the maximum ${MAX_SIBLINGS}` };
+  }
+  // Exact depth for (leafIndex, treeSize) per RFC 9162 §2.1.3.2.
+  const expectedDepth = auditPathLength(wire.leafIndex, wire.treeSize);
+  if (wire.siblings.length !== expectedDepth) {
+    return { ok: false, reason: `inclusion.siblings length ${wire.siblings.length} does not equal the RFC 9162 audit-path depth ${expectedDepth} for leaf ${wire.leafIndex} of ${wire.treeSize}` };
   }
   const siblings = [];
   for (const s of wire.siblings) {
@@ -356,25 +411,51 @@ function parseWireInclusion(
 }
 
 /**
+ * The RFC 9162 §2.1.3.2 audit-path length for leaf `index` in a tree of
+ * `total` leaves: the number of sibling hashes a honest proof carries.
+ */
+function auditPathLength(index: number, total: number): number {
+  let depth = 0;
+  let fn = index;
+  let sn = total - 1;
+  while (fn !== sn) {
+    fn = Math.floor(fn / 2);
+    sn = Math.floor(sn / 2);
+    depth++;
+  }
+  return depth;
+}
+
+/**
  * Check — the signed C2SP checkpoint. When the receipt carries a `checkpoint`
- * block (AW-6), verifies the signed note against the log key the receipt embeds
- * (or that the operator pins), parses the `tlog-checkpoint` body, and confirms the
- * committed root equals `receipt.checkpoint_root`. A tampered checkpoint body
- * (changed size or root) fails the note signature; a wrong/forged key fails it
- * too. Returns the AUTHORITATIVE root (the one inside the signed note) so the
- * inclusion check folds against signed data, not a convenience field.
+ * block (AW-6), verifies the signed note against the OPERATOR-PINNED log key
+ * (`pinnedLogKey`), parses the `tlog-checkpoint` body, and confirms the
+ * committed root equals `receipt.checkpoint_root`. Returns the AUTHORITATIVE
+ * root (the one inside the signed note) so the inclusion check folds against
+ * signed data, not a convenience field.
  *
- * "Not present" is reported as a passing, explicit line (a bare signed envelope or
- * an AW-3 receipt has no checkpoint to verify) — never a silent skip.
+ * PIN-OR-FAIL (hardening): a checkpoint-bearing receipt with NO pinned log key
+ * FAILS — the receipt must not supply the key its own transparency claim rests
+ * on (F1 forgery class). When a key IS pinned, the embedded `publicKeyB64`
+ * must be exactly the pinned key (bytewise), the note signature must verify
+ * against it, and the origin must equal `expectedLogOrigin` when set.
+ * "Checkpoint absent" remains an explicit passing line.
  *
  * @param receipt - The full receipt (may carry a `checkpoint` block).
+ * @param pinnedLogKey - The operator-pinned log Ed25519 public key.
+ * @param expectedLogOrigin - The expected log origin, when pinning it.
  * @returns The `checkpoint` check plus the verified root bytes when present+valid.
  */
 export function checkCheckpoint(
   receipt: FullReceipt,
+  pinnedLogKey?: PublicKeyInput,
+  expectedLogOrigin?: string,
 ): { check: CheckResult; rootHex?: string } {
   const cp = receipt.checkpoint;
-  if (cp === undefined) {
+  if (cp === undefined || cp === null) {
+    if (cp === null) {
+      return { check: { name: 'checkpoint', ok: false, reason: 'checkpoint block is null (malformed receipt)' } };
+    }
     return {
       check: {
         name: 'checkpoint',
@@ -383,7 +464,7 @@ export function checkCheckpoint(
       },
     };
   }
-  if (typeof cp.note !== 'string' || typeof cp.keyName !== 'string' || typeof cp.publicKeyB64 !== 'string') {
+  if (typeof cp !== 'object' || typeof cp.note !== 'string' || typeof cp.keyName !== 'string' || typeof cp.publicKeyB64 !== 'string') {
     return { check: { name: 'checkpoint', ok: false, reason: 'checkpoint block is malformed (need note, keyName, publicKeyB64)' } };
   }
 
@@ -395,6 +476,42 @@ export function checkCheckpoint(
   }
   if (pub.length !== 32) {
     return { check: { name: 'checkpoint', ok: false, reason: `checkpoint public key must be 32 raw bytes (got ${pub.length})` } };
+  }
+
+  // PIN-OR-FAIL: without an operator-pinned log key, a checkpoint block is
+  // attacker-supplied trust and MUST fail. The embedded key alone proves nothing.
+  if (pinnedLogKey === undefined) {
+    return {
+      check: {
+        name: 'checkpoint',
+        ok: false,
+        reason: 'checkpoint block present but no log public key pinned (pass pinnedLogKey / --log-pubkey); a receipt must not supply the key its transparency claim rests on',
+      },
+    };
+  }
+  let pinnedPub: Uint8Array;
+  try {
+    pinnedPub = publicKeyToRaw32(pinnedLogKey);
+  } catch (err) {
+    return { check: { name: 'checkpoint', ok: false, reason: `pinned log key invalid: ${(err as Error).message}` } };
+  }
+  if (!bytesEqual(pub, pinnedPub)) {
+    return {
+      check: {
+        name: 'checkpoint',
+        ok: false,
+        reason: 'checkpoint public key does not match the pinned log key (possible forgery: receipt carries a different log key)',
+      },
+    };
+  }
+  if (expectedLogOrigin !== undefined && cp.keyName !== expectedLogOrigin) {
+    return {
+      check: {
+        name: 'checkpoint',
+        ok: false,
+        reason: `checkpoint keyName "${cp.keyName}" does not match the pinned log origin "${expectedLogOrigin}"`,
+      },
+    };
   }
 
   const noteResult = verifyNote(cp.note, { name: cp.keyName, publicKey: pub });
@@ -486,13 +603,16 @@ export function checkInclusion(
     };
   }
 
-  // (2) Determine the root to fold against. Prefer the signed checkpoint root.
-  const rootHex = verifiedRootHex ?? receipt.checkpoint_root;
+  // (2) Determine the root to fold against. HARDENING (B1): the SIGNED
+  // checkpoint root is the ONLY acceptable root. The unsigned convenience
+  // field `receipt.checkpoint_root` is no longer trusted — an attacker could
+  // pick any hex string and mint a matching fake anchor with no crypto at all.
+  const rootHex = verifiedRootHex;
   if (rootHex === undefined || !SHA256_HEX.test(rootHex.toLowerCase())) {
     return {
       name: 'inclusion',
       ok: false,
-      reason: 'no checkpoint root to verify the inclusion proof against (missing/invalid checkpoint_root and no signed checkpoint)',
+      reason: 'inclusion proof present but no VERIFIED signed checkpoint root to fold against (receipts may no longer bind inclusion to the unsigned checkpoint_root field; supply a signed checkpoint pinned to the log key)',
     };
   }
 
@@ -553,6 +673,7 @@ export function checkAnchor(
   record: WitnessRecord,
   verifiedRootHex?: string,
   trustAnchor?: Rfc3161TrustAnchor,
+  requireConfirmedAnchor = false,
 ): CheckResult {
   const anchors = receipt.anchors ?? [];
   if (anchors.length === 0) {
@@ -562,15 +683,34 @@ export function checkAnchor(
       reason: 'no external anchor present (signature + chain still prove integrity-since-witness)',
     };
   }
+  // Null/type guard (B2): a null or non-object anchor entry is a clean FAIL,
+  // never an uncaught TypeError.
+  for (const a of anchors) {
+    if (a === null || typeof a !== 'object' || typeof (a as { type?: unknown }).type !== 'string') {
+      return { name: 'anchor', ok: false, reason: 'anchors array contains a null or non-object entry (malformed receipt)' };
+    }
+  }
 
-  // An anchored receipt MUST bind the record to a checkpoint root. Prefer the
-  // signed root (already proven by checkCheckpoint) over the convenience field.
-  const checkpointRoot = (verifiedRootHex ?? receipt.checkpoint_root)?.toLowerCase();
+  // An anchored receipt MUST bind the record to a VERIFIED root. HARDENING
+  // (B1): the raw `checkpoint_root` convenience field is never trusted. Two
+  // bindings are acceptable, in order of strength:
+  //   1. the SIGNED checkpoint root (verified by checkCheckpoint), or
+  //   2. the LEGACY AW-3 `record_commitment` — which this check RECOMPUTES
+  //      from the verified record and requires to match exactly. That hash is
+  //      derived from the signed envelope's payload, so it is a verifiable
+  //      binding (unlike an arbitrary attacker-chosen hex string).
+  let checkpointRoot: string | undefined = verifiedRootHex?.toLowerCase();
+  if (checkpointRoot === undefined) {
+    const expectedCommitment = recordCommitment(record);
+    if (receipt.record_commitment === expectedCommitment) {
+      checkpointRoot = expectedCommitment;
+    }
+  }
   if (checkpointRoot === undefined || !SHA256_HEX.test(checkpointRoot)) {
     return {
       name: 'anchor',
       ok: false,
-      reason: 'anchors present but no valid checkpoint root to bind them to (missing/invalid checkpoint_root and no signed checkpoint)',
+      reason: 'anchors present but no VERIFIED root to bind them to (anchoring to the unsigned checkpoint_root field is refused; supply a signed checkpoint pinned to the log key, or a record_commitment that matches the recomputed commitment of the signed record)',
     };
   }
   const expectedCommitment = recordCommitment(record);
@@ -583,12 +723,16 @@ export function checkAnchor(
   }
 
   // The trust anchor for RFC 3161 may come from the verify options or be embedded
-  // in the receipt (so the auditor's single file is self-contained).
+  // in the receipt — but HARDENING (F3): an EMBEDDED anchor can never confer
+  // `qualified` weight. Self-declared eIDAS qualification is exactly the
+  // overclaim the honesty boundary forbids; only an operator-pinned anchor may
+  // declare the TSA qualified.
   const resolvedTrustAnchor = trustAnchor ?? embeddedTrustAnchor(receipt);
+  const anchorIsEmbedded = trustAnchor === undefined && resolvedTrustAnchor !== undefined;
 
   const summaries: string[] = [];
   for (const anchor of anchors) {
-    const r = verifyOneAnchor(anchor, checkpointRoot, resolvedTrustAnchor);
+    const r = verifyOneAnchor(anchor, checkpointRoot, resolvedTrustAnchor, anchorIsEmbedded, requireConfirmedAnchor);
     if (!r.ok) {
       return { name: 'anchor', ok: false, reason: r.reason };
     }
@@ -630,6 +774,8 @@ function verifyOneAnchor(
   anchor: AnchorProof,
   checkpointRoot: string,
   trustAnchor?: Rfc3161TrustAnchor,
+  anchorIsEmbedded = false,
+  requireConfirmedAnchor = false,
 ): { ok: true; summary: string } | { ok: false; reason: string } {
   if (anchor.type === 'ots') {
     if (anchor.checkpoint_root.toLowerCase() !== checkpointRoot) {
@@ -642,9 +788,19 @@ function verifyOneAnchor(
     if (!res.ok) {
       return { ok: false, reason: `OTS anchor failed: ${res.reason}` };
     }
+    // HARDENING (B3): this verifier is offline — it reads the proof's STRUCTURE,
+    // it does not consult Bitcoin. A Bitcoin attestation tag inside an
+    // attacker-supplied file is a CLAIM, not a confirmation. Phrase it honestly
+    // and never say "confirmed" from structure alone.
     const detail = res.confirmed
-      ? `OpenTimestamps confirmed (Bitcoin block ${res.block_heights.join(', ')})`
+      ? `OpenTimestamps CLAIMS Bitcoin block ${res.block_heights.join(', ')} (structure valid; this offline verifier did not consult the chain — external verification required)`
       : `OpenTimestamps calendar-pending (${res.calendars.join(', ')}), not yet block-confirmed`;
+    if (requireConfirmedAnchor && !res.confirmed) {
+      return {
+        ok: false,
+        reason: `OTS anchor is calendar-pending, not block-confirmed (${res.calendars.join(', ')}) and requireConfirmedAnchor is set`,
+      };
+    }
     return { ok: true, summary: timeBoundingLine('trust-minimized', detail) };
   }
 
@@ -667,7 +823,15 @@ function verifyOneAnchor(
       const failed = res.checks.find((c) => !c.ok);
       return { ok: false, reason: `RFC 3161 anchor failed (${failed?.name ?? 'verify'}): ${failed?.reason ?? res.reason}` };
     }
-    const weight = res.weight === 'qualified' ? 'qualified (eIDAS Art. 41 presumption)' : 'timestamp (non-qualified TSA)';
+    // HARDENING (F3): `qualified` weight only from an OPERATOR-pinned anchor.
+    // An anchor embedded in the receipt declaring itself qualified is the
+    // self-certification overclaim — report plain timestamp weight.
+    const weight =
+      res.weight === 'qualified' && !anchorIsEmbedded
+        ? 'qualified (eIDAS Art. 41 presumption)'
+        : res.weight === 'qualified'
+          ? 'timestamp (embedded trust anchor may not self-declare eIDAS qualification; operator pin required)'
+          : 'timestamp (non-qualified TSA)';
     return { ok: true, summary: timeBoundingLine(weight, `RFC 3161 TSA genTime ${res.info.genTime}`) };
   }
 

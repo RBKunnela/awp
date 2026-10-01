@@ -85,13 +85,13 @@ function buildFullReceipt(record: WitnessRecord, opts: { confirmed?: boolean } =
     checkpoint: cp,
     anchors,
   });
-  return { receipt, publicKey };
+  return { receipt, publicKey, logPub: note.publicKey };
 }
 
 describe('AC1 — full receipt verifies offline (PASS)', () => {
   it('passes every layer: signature, statement, schema, profile, claim-class, chain, checkpoint, inclusion, anchor', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(true);
     for (const name of ['signature', 'schema', 'profile', 'claim-class', 'chain-link', 'checkpoint', 'inclusion', 'anchor']) {
       const c = report.checks.find((x) => x.name === name);
@@ -101,35 +101,35 @@ describe('AC1 — full receipt verifies offline (PASS)', () => {
   });
 
   it('works for the composite profile too', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-composite.json'));
-    expect(verify(receipt, { publicKey }).ok).toBe(true);
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-composite.json'));
+    expect(verify(receipt, { publicKey, pinnedLogKey: logPub }).ok).toBe(true);
   });
 });
 
 describe('AC2 — one-byte tamper fails and names the broken check (layer matrix)', () => {
   it('artifact/intent hash flip → FAIL names "signature"', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     const env = receipt.envelope as { payload: string };
     const decoded = JSON.parse(Buffer.from(env.payload, 'base64').toString('utf8'));
     decoded.predicate.intent.params_hash = 'b' + decoded.predicate.intent.params_hash.slice(1);
     env.payload = Buffer.from(JSON.stringify(decoded)).toString('base64');
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'signature')?.ok).toBe(false);
   });
 
   it('inclusion sibling flip → FAIL names "inclusion" (checkpoint still PASSES)', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     const sib = receipt.inclusion!.siblings[0]!;
     sib.hash = (sib.hash[0] === 'a' ? 'b' : 'a') + sib.hash.slice(1);
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'inclusion')?.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'checkpoint')?.ok).toBe(true);
   });
 
   it('checkpoint-root flip (inside the signed note) → FAIL names "checkpoint"', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     // Flip a char in the base64 root line of the signed note → note signature breaks.
     const note = receipt.checkpoint!.note;
     const lines = note.split('\n');
@@ -137,35 +137,35 @@ describe('AC2 — one-byte tamper fails and names the broken check (layer matrix
     const ch = lines[2]![0] === 'A' ? 'B' : 'A';
     lines[2] = ch + lines[2]!.slice(1);
     receipt.checkpoint!.note = lines.join('\n');
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'checkpoint')?.ok).toBe(false);
   });
 
   it('checkpoint_root convenience field flipped (note intact) → FAIL names "checkpoint" (field≠signed root)', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     receipt.checkpoint_root = (receipt.checkpoint_root![0] === 'a' ? 'b' : 'a') + receipt.checkpoint_root!.slice(1);
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'checkpoint')?.ok).toBe(false);
   });
 
   it('anchor proof byte flip → FAIL names "anchor"', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     const a = receipt.anchors![0] as { ots_proof_b64: string };
     const buf = Buffer.from(a.ots_proof_b64, 'base64');
     buf[buf.length - 1] = (buf[buf.length - 1] ?? 0) ^ 0xff; // corrupt the attestation tail
     a.ots_proof_b64 = buf.toString('base64');
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'anchor')?.ok).toBe(false);
   });
 
   it('anchor checkpoint_root pointed elsewhere → FAIL names "anchor"', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     const a = receipt.anchors![0] as { checkpoint_root: string };
     a.checkpoint_root = 'f'.repeat(64);
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'anchor')?.ok).toBe(false);
   });
@@ -183,24 +183,24 @@ describe('AC3 — self-contained, zero network during verify', () => {
       vi.spyOn(https, 'request').mockImplementation(() => { throw new Error('NETWORK'); }),
       vi.spyOn(dns, 'lookup').mockImplementation(() => { throw new Error('NETWORK'); }),
     ];
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(true);
     for (const g of guards) expect(g).not.toHaveBeenCalled();
   });
 
   it('verifies from a JSON round-trip with NO external input beyond the receipt itself', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     // Serialize → parse, proving the receipt is fully self-describing.
     const roundTripped = JSON.parse(JSON.stringify(receipt)) as FullReceipt;
-    expect(verify(roundTripped, { publicKey }).ok).toBe(true);
+    expect(verify(roundTripped, { publicKey, pinnedLogKey: logPub }).ok).toBe(true);
   });
 });
 
 describe('AC4 — proof bundle round-trips through verify', () => {
   it('every applicable check passes and the report is fully legible', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(true);
     for (const c of report.checks) {
       expect(typeof c.name).toBe('string');
@@ -212,8 +212,8 @@ describe('AC4 — proof bundle round-trips through verify', () => {
 
 describe('AC5 — time is bounded and stated honestly', () => {
   it('phrases the record time as BOUNDED by the checkpoint anchor (not a per-record time)', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'), { confirmed: true });
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'), { confirmed: true });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     const anchor = report.checks.find((c) => c.name === 'anchor');
     expect(anchor?.reason).toMatch(/existed no later than the checkpoint/);
     expect(anchor?.reason).toMatch(/trust-minimized/);
@@ -221,15 +221,15 @@ describe('AC5 — time is bounded and stated honestly', () => {
   });
 
   it('labels a pending OTS anchor honestly (calendar-pending, not block-confirmed)', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'), { confirmed: false });
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'), { confirmed: false });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(true);
     expect(report.checks.find((c) => c.name === 'anchor')?.reason).toMatch(/pending|not yet block-confirmed/);
   });
 
   it('the report always carries the verbatim honesty-boundary line', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.boundary).toMatch(/integrity-since-witness only/);
     expect(report.boundary).toMatch(/does NOT prove completeness/);
   });
@@ -261,13 +261,14 @@ describe('RFC 3161 anchor path — qualified ONLY when the trust anchor declares
       checkpoint: cp,
       anchors: [{ type: 'rfc3161', checkpoint_root: cp.rootHex, tst_der_b64: base64 }],
     });
-    return { receipt, publicKey, tsaPem: tsa.publicKeyPem };
+    return { receipt, publicKey, tsaPem: tsa.publicKeyPem, logPub: note.publicKey };
   }
 
   it('verifies and reports a plain TIMESTAMP against a non-qualified anchor', () => {
-    const { receipt, publicKey, tsaPem } = buildRfc3161Receipt();
+    const { receipt, publicKey, tsaPem, logPub } = buildRfc3161Receipt();
     const report = verify(receipt, {
       publicKey,
+      pinnedLogKey: logPub,
       rfc3161TrustAnchor: { publicKey: tsaPem, qualified: false },
     });
     expect(report.ok).toBe(true);
@@ -278,9 +279,10 @@ describe('RFC 3161 anchor path — qualified ONLY when the trust anchor declares
   });
 
   it('reports QUALIFIED weight only when the operator declares the anchor qualified', () => {
-    const { receipt, publicKey, tsaPem } = buildRfc3161Receipt();
+    const { receipt, publicKey, tsaPem, logPub } = buildRfc3161Receipt();
     const report = verify(receipt, {
       publicKey,
+      pinnedLogKey: logPub,
       rfc3161TrustAnchor: { publicKey: tsaPem, qualified: true },
     });
     expect(report.ok).toBe(true);
@@ -288,22 +290,24 @@ describe('RFC 3161 anchor path — qualified ONLY when the trust anchor declares
   });
 
   it('FAILS the anchor when an RFC 3161 token is present but no trust anchor is supplied', () => {
-    const { receipt, publicKey } = buildRfc3161Receipt();
-    const report = verify(receipt, { publicKey });
+    const { receipt, publicKey, logPub } = buildRfc3161Receipt();
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'anchor')?.reason).toMatch(/no trust anchor supplied/);
   });
 
-  it('reads an embedded rfc3161_trust_anchor so the receipt is self-contained', () => {
-    const { receipt, publicKey, tsaPem } = buildRfc3161Receipt();
+  it('reads an embedded rfc3161_trust_anchor but NEVER grants qualified weight (F3 fix)', () => {
+    const { receipt, publicKey, tsaPem, logPub } = buildRfc3161Receipt();
     (receipt as unknown as Record<string, unknown>)['rfc3161_trust_anchor'] = {
       public_key_pem: tsaPem,
       qualified: true,
-      name: 'Test QTSP',
+      name: 'Fake self-declared QTSP',
     };
-    const report = verify(receipt, { publicKey }); // no trust anchor in options
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub }); // no trust anchor in options
     expect(report.ok).toBe(true);
-    expect(report.checks.find((c) => c.name === 'anchor')?.reason).toMatch(/qualified/);
+    const reason = report.checks.find((c) => c.name === 'anchor')?.reason ?? '';
+    expect(reason).not.toMatch(/Art\. 41 presumption/); // never qualified from the file
+    expect(reason).toMatch(/operator pin required|non-qualified/); // honest downgrade
   });
 
   it('FAILS the anchor when the RFC 3161 token signature is corrupt (named sub-check)', () => {
@@ -325,7 +329,7 @@ describe('RFC 3161 anchor path — qualified ONLY when the trust anchor declares
       checkpoint: cp,
       anchors: [{ type: 'rfc3161', checkpoint_root: cp.rootHex, tst_der_b64: base64 }],
     });
-    const report = verify(receipt, { publicKey, rfc3161TrustAnchor: { publicKey: tsa.publicKeyPem } });
+    const report = verify(receipt, { publicKey, pinnedLogKey: note.publicKey, rfc3161TrustAnchor: { publicKey: tsa.publicKeyPem } });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'anchor')?.reason).toMatch(/RFC 3161 anchor failed/);
   });
@@ -333,10 +337,10 @@ describe('RFC 3161 anchor path — qualified ONLY when the trust anchor declares
 
 describe('anchor — unrecognized type is fail-closed (never reported as passed)', () => {
   it('FAILS the anchor for an unknown anchor type', () => {
-    const { receipt, publicKey } = buildFullReceipt(loadRecord('valid-pay.json'));
+    const { receipt, publicKey, logPub } = buildFullReceipt(loadRecord('valid-pay.json'));
     // Replace the OTS anchor with a bogus type the verifier does not recognize.
     (receipt.anchors as unknown[]) = [{ type: 'simile', checkpoint_root: receipt.checkpoint_root }];
-    const report = verify(receipt, { publicKey });
+    const report = verify(receipt, { publicKey, pinnedLogKey: logPub });
     expect(report.ok).toBe(false);
     expect(report.checks.find((c) => c.name === 'anchor')?.reason).toMatch(/unrecognized anchor type/);
   });
@@ -346,12 +350,15 @@ describe('committed sample + fixtures match the spec walkthrough', () => {
   const samples = join(here, '..', '..', 'samples');
   const fixtures = join(here, 'fixtures');
 
-  it('samples/receipt.json verifies PASS with its embedded key', () => {
+  it('samples/receipt.json verifies PASS with its embedded key (demo path: log key pinned from the sample itself)', () => {
     const receipt = JSON.parse(readFileSync(join(samples, 'receipt.json'), 'utf8')) as FullReceipt & {
       public_key_raw_base64: string;
     };
     const publicKey = new Uint8Array(Buffer.from(receipt.public_key_raw_base64, 'base64'));
-    const report = verify(receipt, { publicKey });
+    // Demo-only: the walkthrough sample pins its own log key so the checkpoint
+    // layer verifies. In production the log key comes from the OPERATOR.
+    const demoLogKey = new Uint8Array(Buffer.from(receipt.checkpoint?.publicKeyB64 ?? '', 'base64'));
+    const report = verify(receipt, { publicKey, pinnedLogKey: demoLogKey });
     expect(report.ok).toBe(true);
     // The sample exercises every full-receipt layer.
     for (const name of ['checkpoint', 'inclusion', 'anchor']) {
@@ -364,7 +371,8 @@ describe('committed sample + fixtures match the spec walkthrough', () => {
       public_key_raw_base64: string;
     };
     const publicKey = new Uint8Array(Buffer.from(receipt.public_key_raw_base64, 'base64'));
-    const report = verify(receipt, { publicKey });
+    const demoLogKey = new Uint8Array(Buffer.from(receipt.checkpoint?.publicKeyB64 ?? '', 'base64'));
+    const report = verify(receipt, { publicKey, pinnedLogKey: demoLogKey });
     expect(report.ok).toBe(false);
     const failed = report.checks.filter((c) => !c.ok).map((c) => c.name);
     expect(failed).toContain('inclusion');

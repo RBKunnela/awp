@@ -56,6 +56,13 @@ import {
  * Options for {@link verify}. The public key is required (verification is
  * meaningless without the key the signature must check against). The optional
  * predecessor hash drives the chain-link comparison.
+ *
+ * PIN-OR-FAIL (hardening, Chefe 391): every trust root must come from the
+ * OPERATOR, never from the file being verified. `pinnedLogKey` pins the
+ * transparency-log Ed25519 key; when a receipt carries a checkpoint block and
+ * no log key is pinned, verification FAILS (an attacker-supplied checkpoint is
+ * the F1 forgery class). `requireConfirmedAnchor` makes pending (non-block-
+ * confirmed) OTS anchors a failure instead of a passing "pending" line.
  */
 export interface VerifyOptions {
   /** The Ed25519 public key the envelope must verify against. */
@@ -67,8 +74,30 @@ export interface VerifyOptions {
    * flag). Required to verify an RFC 3161 anchor unless the receipt embeds one
    * (`rfc3161_trust_anchor`). Never inferred — the verifier trusts no TSA
    * implicitly, and reports `qualified` weight only when this anchor declares it.
+   * An EMBEDDED anchor can never yield `qualified` weight (self-declaration is
+   * the F3 overclaim); only an operator-supplied anchor can.
    */
   rfc3161TrustAnchor?: Rfc3161TrustAnchor;
+  /**
+   * The pinned transparency-log Ed25519 public key (raw 32 bytes, base64, PEM,
+   * or a Node KeyObject). When the receipt carries a `checkpoint` block, the
+   * note signature is verified against THIS key (the embedded
+   * `checkpoint.publicKeyB64` must agree with it); without a pinned key a
+   * checkpoint-bearing receipt FAILS — a receipt must not supply the very key
+   * its transparency claim rests on.
+   */
+  pinnedLogKey?: PublicKeyInput;
+  /**
+   * The expected log origin (C2SP checkpoint line 1, e.g. `awp.example/log`).
+   * When set, a checkpoint whose origin differs FAILS (origin confusion).
+   */
+  expectedLogOrigin?: string;
+  /**
+   * When true, an OTS anchor that is calendar-pending (not Bitcoin-block-
+   * confirmed) FAILS instead of passing with a "pending" note. Default false
+   * (pending is reported, machine-readably, but still passes).
+   */
+  requireConfirmedAnchor?: boolean;
 }
 
 /**
@@ -121,6 +150,28 @@ export function asReceipt(input: unknown): Receipt | undefined {
  * if (!report.ok) for (const c of report.checks) if (!c.ok) console.error(c.name, c.reason);
  */
 export function verify(input: unknown, options: VerifyOptions): VerifyReport {
+  try {
+    return verifyInternal(input, options);
+  } catch (err) {
+    // HARDENING (B2): a hostile receipt must never crash the verifier with an
+    // uncaught TypeError. Any unexpected exception becomes a clean FAIL with a
+    // named reason; the report stays machine-readable.
+    return {
+      ok: false,
+      checks: [
+        {
+          name: 'input',
+          ok: false,
+          reason: `verifier rejected malformed input without crashing: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      ],
+      boundary: HONESTY_BOUNDARY_LINE,
+    };
+  }
+}
+
+/** The verify pipeline proper — {@link verify} wraps it in the crash guard. */
+function verifyInternal(input: unknown, options: VerifyOptions): VerifyReport {
   const receipt = asReceipt(input);
   if (receipt === undefined) {
     return {
@@ -168,7 +219,7 @@ export function verify(input: unknown, options: VerifyOptions): VerifyReport {
 
   // 6. signed C2SP checkpoint (AW-4) — verify FIRST so the inclusion proof and the
   //    anchors fold/bind against the SIGNED root, not an unverified field.
-  const cp = checkCheckpoint(full);
+  const cp = checkCheckpoint(full, options.pinnedLogKey, options.expectedLogOrigin);
   checks.push(cp.check);
 
   // 7. RFC 9162 inclusion proof (AW-4) — the record's leaf is in the checkpoint's
@@ -178,7 +229,7 @@ export function verify(input: unknown, options: VerifyOptions): VerifyReport {
   // 8. external time anchor(s) (AW-5) — the checkpoint root existed at time T;
   //    reported as an honest time BOUND on the record, with the anchor's weight.
   checks.push(
-    checkAnchor(full, record, cp.rootHex, options.rfc3161TrustAnchor),
+    checkAnchor(full, record, cp.rootHex, options.rfc3161TrustAnchor, options.requireConfirmedAnchor === true),
   );
 
   const ok = checks.every((c) => c.ok);

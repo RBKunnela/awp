@@ -54,7 +54,7 @@ describe('parseArgs', () => {
 describe('cli verify — PASS path (cli-verify-pass-exit-0)', () => {
   it('prints PASS and exits 0 for the valid fixture', () => {
     const io = capturingIo();
-    const code = run(['verify', VALID], io);
+    const code = run(['verify', VALID, '--allow-embedded-key'], io);
     expect(code).toBe(0);
     const text = io.stdout.join('\n');
     expect(text).toMatch(/RESULT: PASS/);
@@ -64,7 +64,7 @@ describe('cli verify — PASS path (cli-verify-pass-exit-0)', () => {
 
   it('binds and prints the record hashes (subject/intent) via the check list', () => {
     const io = capturingIo();
-    run(['verify', VALID], io);
+    run(['verify', VALID, '--allow-embedded-key'], io);
     const text = io.stdout.join('\n');
     expect(text).toMatch(/subject binds intent/);
     expect(text).toMatch(/Bitcoin-confirmed|trust-minimized/);
@@ -74,7 +74,7 @@ describe('cli verify — PASS path (cli-verify-pass-exit-0)', () => {
 describe('cli verify — TAMPER path (cli-verify-tamper-exit-nonzero-names-check)', () => {
   it('prints FAIL, names the signature check, and exits non-zero for the byte-flipped fixture', () => {
     const io = capturingIo();
-    const code = run(['verify', TAMPERED], io);
+    const code = run(['verify', TAMPERED, '--allow-embedded-key'], io);
     expect(code).not.toBe(0);
     const text = io.stdout.join('\n');
     expect(text).toMatch(/RESULT: FAIL/);
@@ -86,7 +86,7 @@ describe('cli verify — TAMPER path (cli-verify-tamper-exit-nonzero-names-check
 describe('cli verify — per-check list + honesty boundary (verify-prints-per-check-list)', () => {
   it('prints every check and the verbatim honesty-boundary line', () => {
     const io = capturingIo();
-    run(['verify', VALID], io);
+    run(['verify', VALID, '--allow-embedded-key'], io);
     const text = io.stdout.join('\n');
     for (const name of ['envelope-shape', 'signature', 'schema', 'profile', 'claim-class', 'chain-link', 'anchor']) {
       expect(text).toContain(name);
@@ -96,7 +96,7 @@ describe('cli verify — per-check list + honesty boundary (verify-prints-per-ch
 
   it('--json emits a structured report with ok + checks + boundary', () => {
     const io = capturingIo();
-    const code = run(['verify', VALID, '--json'], io);
+    const code = run(['verify', VALID, '--allow-embedded-key', '--json'], io);
     expect(code).toBe(0);
     // In --json mode the entire (pretty-printed) JSON report is written via a
     // single io.out call, so the whole buffer is the JSON document.
@@ -110,7 +110,7 @@ describe('cli verify — per-check list + honesty boundary (verify-prints-per-ch
 describe('cli verify — chain-link via --prev', () => {
   it('FAILS chain-link and exits non-zero when --prev does not match', () => {
     const io = capturingIo();
-    const code = run(['verify', VALID, '--prev', 'd'.repeat(64)], io);
+    const code = run(['verify', VALID, '--allow-embedded-key', '--prev', 'd'.repeat(64)], io);
     expect(code).toBe(1);
     expect(io.stdout.join('\n')).toMatch(/\[FAIL\] chain-link/);
   });
@@ -118,7 +118,7 @@ describe('cli verify — chain-link via --prev', () => {
   it('PASSES when --prev matches the record predecessor', () => {
     // valid-pay's prev_record_hash is all-zero genesis.
     const io = capturingIo();
-    const code = run(['verify', VALID, '--prev', '0'.repeat(64)], io);
+    const code = run(['verify', VALID, '--allow-embedded-key', '--prev', '0'.repeat(64)], io);
     expect(code).toBe(0);
   });
 });
@@ -126,7 +126,7 @@ describe('cli verify — chain-link via --prev', () => {
 describe('cli verify — key resolution', () => {
   it('uses an embedded public_key_pem when --pubkey is omitted', () => {
     const io = capturingIo();
-    const code = run(['verify', VALID], io);
+    const code = run(['verify', VALID, '--allow-embedded-key'], io);
     expect(code).toBe(0);
   });
 
@@ -193,7 +193,7 @@ describe('cli — usage and error exits', () => {
 describe('cli verify — FULL receipt (AW-6): the Phase-2 walkthrough', () => {
   it('prints PASS for the full receipt, listing the checkpoint + inclusion layers, exit 0', () => {
     const io = capturingIo();
-    const code = run(['verify', FULL], io);
+    const code = run(['verify', FULL, '--allow-embedded-key', '--log-pubkey', 'test/verify/fixtures/keys/full-receipt.logkey.b64'], io);
     expect(code).toBe(0);
     const text = io.stdout.join('\n');
     expect(text).toMatch(/RESULT: PASS/);
@@ -207,14 +207,14 @@ describe('cli verify — FULL receipt (AW-6): the Phase-2 walkthrough', () => {
 
   it('prints PASS for the committed samples/receipt.json (the auditor guide file)', () => {
     const io = capturingIo();
-    const code = run(['verify', SAMPLE], io);
+    const code = run(['verify', SAMPLE, '--allow-embedded-key', '--log-pubkey', 'test/verify/fixtures/keys/receipt.logkey.b64'], io);
     expect(code).toBe(0);
     expect(io.stdout.join('\n')).toMatch(/RESULT: PASS/);
   });
 
   it('FAILS the byte-flipped full receipt, names "inclusion", exits non-zero', () => {
     const io = capturingIo();
-    const code = run(['verify', FULL_TAMPERED], io);
+    const code = run(['verify', FULL_TAMPERED, '--allow-embedded-key', '--log-pubkey', 'test/verify/fixtures/keys/full-receipt-tampered.logkey.b64'], io);
     expect(code).not.toBe(0);
     const text = io.stdout.join('\n');
     expect(text).toMatch(/RESULT: FAIL/);
@@ -227,7 +227,7 @@ describe('cli verify — FULL receipt (AW-6): the Phase-2 walkthrough', () => {
 
   it('--json over the full receipt exposes the checkpoint + inclusion checks', () => {
     const io = capturingIo();
-    const code = run(['verify', FULL, '--json'], io);
+    const code = run(['verify', FULL, '--allow-embedded-key', '--log-pubkey', 'test/verify/fixtures/keys/full-receipt.logkey.b64', '--json'], io);
     expect(code).toBe(0);
     const parsed = JSON.parse(io.stdout.join('\n'));
     const names = parsed.checks.map((c: { name: string }) => c.name);
