@@ -788,17 +788,21 @@ function verifyOneAnchor(
     if (!res.ok) {
       return { ok: false, reason: `OTS anchor failed: ${res.reason}` };
     }
-    // HARDENING (B3): this verifier is offline — it reads the proof's STRUCTURE,
-    // it does not consult Bitcoin. A Bitcoin attestation tag inside an
-    // attacker-supplied file is a CLAIM, not a confirmation. Phrase it honestly
-    // and never say "confirmed" from structure alone.
+    // HARDENING (B3 + post-fix sol finding): this verifier is offline — it
+    // reads the proof's STRUCTURE, it does not consult Bitcoin. A Bitcoin
+    // attestation tag inside an attacker-supplied file is a CLAIM, not a
+    // confirmation. Phrase it honestly and never say "confirmed" from
+    // structure alone. And when the operator demanded a CONFIRMED anchor, the
+    // honest answer is always FAIL: an offline verifier cannot confirm Bitcoin
+    // chain inclusion for ANY OTS proof, fabricated or real.
     const detail = res.confirmed
       ? `OpenTimestamps CLAIMS Bitcoin block ${res.block_heights.join(', ')} (structure valid; this offline verifier did not consult the chain — external verification required)`
       : `OpenTimestamps calendar-pending (${res.calendars.join(', ')}), not yet block-confirmed`;
-    if (requireConfirmedAnchor && !res.confirmed) {
+    if (requireConfirmedAnchor) {
       return {
         ok: false,
-        reason: `OTS anchor is calendar-pending, not block-confirmed (${res.calendars.join(', ')}) and requireConfirmedAnchor is set`,
+        reason:
+          'OTS anchor cannot satisfy requireConfirmedAnchor: this offline verifier never consults the Bitcoin chain, so block confirmation is impossible to prove here. Verify the .ots proof against the chain externally (e.g. an OTS upgrade/verify with a Bitcoin source), or drop the flag.',
       };
     }
     return { ok: true, summary: timeBoundingLine('trust-minimized', detail) };
