@@ -69,7 +69,7 @@ describe('proof() — happy path + round-trip', () => {
     expect(receipt.checkpoint?.keyName).toBe(ORIGIN);
     expect(receipt.checkpoint_root).toBe(s.cp.rootHex);
 
-    const report = verify(receipt, { publicKey: s.publicKey });
+    const report = verify(receipt, { publicKey: s.publicKey, pinnedLogKey: s.logPub });
     expect(report.ok).toBe(true);
     for (const c of report.checks) expect(c.ok).toBe(true);
     expect(report.checks.find((c) => c.name === 'inclusion')?.ok).toBe(true);
@@ -95,7 +95,7 @@ describe('proof() — happy path + round-trip', () => {
       checkpoint: s.cp,
       anchors,
     });
-    const report = verify(receipt, { publicKey: s.publicKey });
+    const report = verify(receipt, { publicKey: s.publicKey, pinnedLogKey: s.logPub });
     expect(report.ok).toBe(true);
     expect(report.checks.find((c) => c.name === 'anchor')?.reason).toMatch(/time bound/);
   });
@@ -112,7 +112,7 @@ describe('proof() — happy path + round-trip', () => {
       includeLegacyCommitment: true,
     });
     expect(receipt.record_commitment).toMatch(/^[a-f0-9]{64}$/);
-    expect(verify(receipt, { publicKey: s.publicKey }).ok).toBe(true);
+    expect(verify(receipt, { publicKey: s.publicKey, pinnedLogKey: s.logPub }).ok).toBe(true);
   });
 });
 

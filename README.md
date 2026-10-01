@@ -40,7 +40,7 @@ It is **not** a payment app by itself. It is the **verify** layer for evidence t
          │
          ▼
   Anyone with this package:
-  npx awp verify receipt.json  ──►  PASS or FAIL
+  npx awp verify receipt.json --pubkey <issuer-key>  ──►  PASS or FAIL
 ```
 
 ### 2) Critical: you need a receipt body (the file)
@@ -49,7 +49,7 @@ It is **not** a payment app by itself. It is the **verify** layer for evidence t
 
 | You have… | What you do |
 |-----------|-------------|
-| A `receipt.json` (or export pack containing AWP receipts) from a **witness / platform** | Run `npx awp verify path/to/receipt.json` |
+| A `receipt.json` (or export pack containing AWP receipts) from a **witness / platform** | Run `npx awp verify path/to/receipt.json --pubkey <issuer-key>` (and `--log-pubkey <log-key>` when the receipt has a checkpoint) |
 | Only a payment success screen / bank API / chat log | That is **not** an AWP receipt — install does nothing until an issuer produces one |
 | Nothing yet | Use the **sample** shipped in the package to learn the tool (below), then get real receipts from your platform |
 
@@ -121,19 +121,25 @@ Use this when you only want to verify a file you already received.
 ```bash
 npm install agent-witness-protocol
 
-# CLI (uses local bin)
-npx awp verify ./my-receipt.json
+# CLI (uses local bin) — pin the issuer key; never trust a key from inside the file
+npx awp verify ./my-receipt.json --pubkey ./issuer-key.pem
 
-# Sample shipped in the package (always works offline)
-npx awp verify node_modules/agent-witness-protocol/samples/receipt.json
+# Sample shipped in the package (demo path: sample carries its own demo keys)
+npx awp verify node_modules/agent-witness-protocol/samples/receipt.json \
+  --allow-embedded-key \
+  --log-pubkey node_modules/agent-witness-protocol/samples/receipt.logkey.b64
 # → RESULT: PASS
+
+# SECURITY (0.3.0): keys embedded in the file being verified are REFUSED unless
+# you pass --allow-embedded-key explicitly. Checkpoint-bearing receipts REQUIRE
+# --log-pubkey (the transparency-log key pinned by you, not by the receipt).
 ```
 
 #### Option C — global CLI (optional)
 
 ```bash
 npm install -g agent-witness-protocol
-awp verify ./my-receipt.json
+awp verify ./my-receipt.json --pubkey ./issuer-key.pem
 ```
 
 #### Option D — from source (maintainers / contributors)

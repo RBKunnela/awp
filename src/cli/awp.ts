@@ -56,6 +56,10 @@ interface ParsedArgs {
   prev?: string;
   tsaPubkey?: string;
   tsaQualified: boolean;
+  logPubkey?: string;
+  logOrigin?: string;
+  requireConfirmedAnchor: boolean;
+  allowEmbeddedKey: boolean;
   json: boolean;
   help: boolean;
 }
@@ -68,17 +72,32 @@ USAGE:
 
 OPTIONS:
   --pubkey <value>   Ed25519 public key: a PEM string, a 32-byte raw key in
-                     base64, or a path to a file containing either. If omitted,
-                     a "public_key_pem" or "public_key_raw_base64" field in the
-                     input file is used.
+                     base64, or a path to a file containing either. REQUIRED
+                     unless --allow-embedded-key is passed (an embedded
+                     "public_key_pem"/"public_key_raw_base64" in the file being
+                     verified is attacker-controlled and off by default).
+  --allow-embedded-key
+                     Explicitly accept a public key embedded in the input file
+                     (demo/walkthrough convenience — NOT a trust decision).
+  --log-pubkey <v>   The transparency-log Ed25519 public key (PEM/base64/path).
+                     REQUIRED whenever the receipt carries a checkpoint block:
+                     the checkpoint must verify against THIS operator-pinned
+                     key, never a key the receipt supplies.
+  --log-origin <s>   Expected log origin string (C2SP checkpoint line 1).
+                     When set, a checkpoint from any other origin fails.
+  --require-confirmed-anchor
+                     Fail OTS anchors that are calendar-pending instead of
+                     Bitcoin-block-confirmed.
   --prev <hash>      Expected predecessor record hash (lowercase 64-char hex
                      SHA-256) for the chain-link check.
   --tsa-pubkey <v>   RFC 3161 TSA trust anchor: a PEM/base64 SubjectPublicKeyInfo
                      or a path to one. Required to verify an RFC 3161 anchor
-                     unless the receipt embeds "rfc3161_trust_anchor". Never
-                     inferred — the verifier trusts no TSA implicitly.
+                     unless the receipt embeds "rfc3161_trust_anchor" (embedded
+                     anchors never confer qualified weight). Never inferred —
+                     the verifier trusts no TSA implicitly.
   --tsa-qualified    Treat the supplied TSA anchor as a qualified eIDAS TSA. ONLY
-                     this flag lets the report claim qualified time weight.
+                     this flag (with --tsa-pubkey) lets the report claim
+                     qualified time weight.
   --json             Emit the report as JSON instead of the human table.
   -h, --help         Show this help.
 
@@ -96,27 +115,37 @@ WHAT IT PROVES:
   completeness, authenticity-at-origin, or the identity of any person.`;
 
 /**
- * Parse `awp verify` argv (everything AFTER the `verify` subcommand).
+ * Parse \`awp verify\` argv (everything AFTER the \`verify\` subcommand).
  *
- * @param args - The argument list after `verify`.
+ * @param args - The argument list after \`verify\`.
  * @returns The parsed arguments.
  */
 export function parseArgs(args: string[]): ParsedArgs {
-  const parsed: ParsedArgs = { json: false, help: false, tsaQualified: false };
+  const parsed: ParsedArgs = {
+    json: false,
+    help: false,
+    tsaQualified: false,
+    requireConfirmedAnchor: false,
+    allowEmbeddedKey: false,
+  };
+  const valueFlags = new Set(['--pubkey', '--prev', '--tsa-pubkey', '--log-pubkey', '--log-origin']);
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === '--json') parsed.json = true;
     else if (a === '-h' || a === '--help') parsed.help = true;
     else if (a === '--tsa-qualified') parsed.tsaQualified = true;
-    else if (a === '--pubkey') {
+    else if (a === '--require-confirmed-anchor') parsed.requireConfirmedAnchor = true;
+    else if (a === '--allow-embedded-key') parsed.allowEmbeddedKey = true;
+    else if (valueFlags.has(a ?? '')) {
       const v = args[(i += 1)];
-      if (v !== undefined) parsed.pubkey = v;
-    } else if (a === '--prev') {
-      const v = args[(i += 1)];
-      if (v !== undefined) parsed.prev = v;
-    } else if (a === '--tsa-pubkey') {
-      const v = args[(i += 1)];
-      if (v !== undefined) parsed.tsaPubkey = v;
+      // HARDENING (B5): a value flag must not silently swallow a following flag.
+      if (v !== undefined && !v.startsWith('--')) {
+        if (a === '--pubkey') parsed.pubkey = v;
+        else if (a === '--prev') parsed.prev = v;
+        else if (a === '--tsa-pubkey') parsed.tsaPubkey = v;
+        else if (a === '--log-pubkey') parsed.logPubkey = v;
+        else if (a === '--log-origin') parsed.logOrigin = v;
+      }
     } else if (a !== undefined && !a.startsWith('-') && parsed.file === undefined) parsed.file = a;
   }
   return parsed;
@@ -168,6 +197,7 @@ export function resolvePublicKey(
   pubkeyArg: string | undefined,
   fileJson: unknown,
   io: CliIo,
+  allowEmbeddedKey = false,
 ): PublicKeyInput | undefined {
   if (pubkeyArg !== undefined) {
     // Try to read it as a file path; fall back to treating it as an inline value.
@@ -179,6 +209,9 @@ export function resolvePublicKey(
     }
     return inlineKeyToInput(value);
   }
+  // HARDENING (F2): a key embedded in the file being verified is
+  // attacker-controlled and is accepted ONLY with an explicit opt-in flag.
+  if (!allowEmbeddedKey) return undefined;
   if (fileJson !== null && typeof fileJson === 'object') {
     const obj = fileJson as Record<string, unknown>;
     if (typeof obj['public_key_pem'] === 'string') return obj['public_key_pem'];
@@ -187,6 +220,29 @@ export function resolvePublicKey(
     }
   }
   return undefined;
+}
+
+/**
+ * Resolve the pinned transparency-log key from `--log-pubkey` (PEM/base64 or a
+ * path to one). Returns `undefined` when the flag is absent (the verifier then
+ * refuses any checkpoint-bearing receipt — pin-or-fail).
+ *
+ * @param logPubkeyArg - The `--log-pubkey` value, if any.
+ * @param io - IO for reading a key file.
+ * @returns The pinned log key, or undefined.
+ */
+export function resolveLogPublicKey(
+  logPubkeyArg: string | undefined,
+  io: CliIo,
+): PublicKeyInput | undefined {
+  if (logPubkeyArg === undefined) return undefined;
+  let value = logPubkeyArg;
+  try {
+    value = io.readFile(logPubkeyArg);
+  } catch {
+    value = logPubkeyArg;
+  }
+  return inlineKeyToInput(value);
 }
 
 /** Coerce an inline key string to a PublicKeyInput (PEM passthrough or b64→raw). */
@@ -243,6 +299,17 @@ export function runVerify(args: string[], io: CliIo = defaultIo): number {
     return 2;
   }
 
+  // HARDENING (F4): refuse absurd inputs before parsing — a multi-hundred-MB
+  // receipt is never legitimate (executed PoC: 473MB file pinned a core for
+  // ~27s and 4.8GB RSS). 10MB is generous for any honest receipt.
+  const MAX_INPUT_BYTES = 10 * 1024 * 1024;
+  if (Buffer.byteLength(raw, 'utf8') > MAX_INPUT_BYTES) {
+    io.err(
+      `error: input exceeds the ${MAX_INPUT_BYTES / (1024 * 1024)}MB limit (${(Buffer.byteLength(raw, 'utf8') / (1024 * 1024)).toFixed(1)}MB); refusing to parse untrusted data of this size`,
+    );
+    return 2;
+  }
+
   let json: unknown;
   try {
     json = JSON.parse(raw);
@@ -251,19 +318,25 @@ export function runVerify(args: string[], io: CliIo = defaultIo): number {
     return 2;
   }
 
-  const publicKey = resolvePublicKey(parsed.pubkey, json, io);
+  const publicKey = resolvePublicKey(parsed.pubkey, json, io, parsed.allowEmbeddedKey);
   if (publicKey === undefined) {
     io.err(
-      'error: no public key. Pass --pubkey <pem|base64|path> or embed "public_key_pem"/"public_key_raw_base64" in the file.',
+      parsed.allowEmbeddedKey
+        ? 'error: no public key found. Pass --pubkey <pem|base64|path> (or a "public_key_pem"/"public_key_raw_base64" field in the file, since --allow-embedded-key is set).'
+        : 'error: no public key. Pass --pubkey <pem|base64|path>. Keys embedded in the file being verified are only accepted with the explicit --allow-embedded-key flag (they are attacker-controlled).',
     );
     return 2;
   }
 
   const trustAnchor = resolveTrustAnchor(parsed.tsaPubkey, parsed.tsaQualified, io);
+  const pinnedLogKey = resolveLogPublicKey(parsed.logPubkey, io);
   const report = verify(json, {
     publicKey,
     ...(parsed.prev !== undefined ? { expectedPrevRecordHash: parsed.prev } : {}),
     ...(trustAnchor !== undefined ? { rfc3161TrustAnchor: trustAnchor } : {}),
+    ...(pinnedLogKey !== undefined ? { pinnedLogKey } : {}),
+    ...(parsed.logOrigin !== undefined ? { expectedLogOrigin: parsed.logOrigin } : {}),
+    ...(parsed.requireConfirmedAnchor ? { requireConfirmedAnchor: true } : {}),
   });
 
   if (parsed.json) {
