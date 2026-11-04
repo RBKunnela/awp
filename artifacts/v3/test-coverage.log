@@ -1,0 +1,5 @@
+
+> agent-witness-protocol@0.3.0 test:coverage
+> vitest run --coverage
+
+sh: 1: vitest: not found

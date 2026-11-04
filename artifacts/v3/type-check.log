@@ -1,0 +1,60 @@
+
+> agent-witness-protocol@0.3.0 type-check
+> tsc --noEmit
+
+test/anchor/opentimestamps.test.ts(7,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/anchor/ots-submit.test.ts(10,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/anchor/per-checkpoint.test.ts(13,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/anchor/rfc3161.test.ts(9,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/envelope/canonical-json.test.ts(9,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/envelope/dsse.test.ts(13,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/envelope/statement.test.ts(8,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/envelope/vectors.test.ts(8,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/log/checkpoint.test.ts(9,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/log/merkle-rfc9162.test.ts(8,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/log/merkle-rule-divergence.test.ts(15,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/log/proofs.test.ts(11,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/log/store.test.ts(6,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/ops/checkpoint.test.ts(7,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/ops/proof.test.ts(8,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/honesty-boundary.test.ts(13,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/json-schema.test.ts(9,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/profiles.test.ts(11,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/vectors.test.ts(8,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/vectors.test.ts(32,63): error TS7031: Binding element 'file' implicitly has an 'any' type.
+test/schema/vectors.test.ts(32,69): error TS7031: Binding element 'profile' implicitly has an 'any' type.
+test/schema/witness-record.test.ts(9,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/zod4-regression.test.ts(1,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/schema/zod4-regression.test.ts(51,57): error TS7031: Binding element 'value' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(51,64): error TS7031: Binding element 'accepted' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(68,94): error TS7031: Binding element 'name' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(68,100): error TS7031: Binding element 'envelope' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(90,78): error TS7006: Parameter 'size' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(99,40): error TS7006: Parameter 'size' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(124,61): error TS7006: Parameter 'path' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(124,67): error TS7006: Parameter 'limit' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(124,74): error TS7006: Parameter 'schemaPath' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(125,56): error TS7006: Parameter 'length' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(142,113): error TS7006: Parameter 'k' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(149,85): error TS7006: Parameter 'length' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(181,36): error TS7006: Parameter 'path' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(193,44): error TS7006: Parameter 'pii' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(193,49): error TS7006: Parameter 'alg' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(193,54): error TS7006: Parameter 'key' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(193,59): error TS7006: Parameter 'accepted' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(202,48): error TS7006: Parameter 'claim' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(209,84): error TS7006: Parameter 'profile' implicitly has an 'any' type.
+test/schema/zod4-regression.test.ts(216,106): error TS7006: Parameter 'digest' implicitly has an 'any' type.
+test/verify/checks.test.ts(6,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/verify/cli.test.ts(10,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/verify/collection-limits.test.ts(1,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/verify/collection-limits.test.ts(40,107): error TS7006: Parameter 'length' implicitly has an 'any' type.
+test/verify/collection-limits.test.ts(49,71): error TS7006: Parameter 'length' implicitly has an 'any' type.
+test/verify/collection-limits.test.ts(64,101): error TS7006: Parameter 'length' implicitly has an 'any' type.
+test/verify/collection-limits.test.ts(111,113): error TS7006: Parameter 'length' implicitly has an 'any' type.
+test/verify/full-receipt.test.ts(15,53): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/verify/historical-fixtures.test.ts(1,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+test/verify/historical-fixtures.test.ts(25,65): error TS7031: Binding element 'path' implicitly has an 'any' type.
+test/verify/historical-fixtures.test.ts(25,71): error TS7031: Binding element 'sha256' implicitly has an 'any' type.
+test/verify/historical-fixtures.test.ts(42,67): error TS7006: Parameter 'path' implicitly has an 'any' type.
+test/verify/verify.test.ts(7,53): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.

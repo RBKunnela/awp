@@ -1,0 +1,12 @@
+Reading additional input from stdin...
+OpenAI Codex v0.166.0
+--------
+workdir: /opt/pedro/projects/awp-zod4-r5-20261104
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a1a875-13bb-7bb1-b358-7a62949fac17
+--------

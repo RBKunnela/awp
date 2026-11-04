@@ -1,9 +1,22 @@
 {
-  "requestedModel": "gpt-6.1-sol",
-  "requestedReasoningEffort": "xhigh",
-  "runtimeAssistantIdentity": "Codex (GPT-6 family per session instructions)",
-  "runtimeModelId": null,
-  "runtimeReasoningEffort": null,
-  "routeAttested": false,
-  "reason": "The supplied harness exposes no runtime model/effort metadata; the six non-secret model/effort environment names checked were not set. The requested route cannot be independently attested. No router change was attempted; Alan remains sole router."
+  "correctedBaseCommit": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+  "supersededErroneousSource": "721bb75823381723d2b9e9af5a14b202ee260af0",
+  "repairSourceCommit": "d09153e3d2dfd279d585823a64a64b1d3ad492d8",
+  "gitStore": ".r5-git",
+  "runtimeModelId": "gpt-6.1-sol",
+  "runtimeReasoningEffort": "xhigh",
+  "routeAttested": true,
+  "attestation": "Codex v0.166.0 runtime log header, accepted by the user",
+  "runtimeLog": "/root/.hermes/cache/scratch/awp-dev-audit-corrected.log",
+  "headerEvidence": "artifacts/v3/runtime-header.txt",
+  "headerSha256": "a8a595b543e46d5ecca773ba1c9c3defd83e18d517b5fd263d978f1a35fcbf03",
+  "router": "Alan",
+  "modelSwitchAttempted": false,
+  "delegationPerformed": false,
+  "coverageThresholds": {
+    "lines": 80,
+    "statements": 80,
+    "functions": 80,
+    "branches": 80
+  }
 }

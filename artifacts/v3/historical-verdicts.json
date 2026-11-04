@@ -1,0 +1,83 @@
+{
+  "scope": "Direct built-runtime verification; not a replacement for the 551-test Vitest suite",
+  "count": 12,
+  "results": [
+    {
+      "path": "test/envelope/vectors/signed-envelope.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "test/envelope/vectors/tampered-envelope.json",
+      "expectedOk": false,
+      "actualOk": false,
+      "passed": true
+    },
+    {
+      "path": "test/envelope/vectors/wrong-key.json",
+      "expectedOk": false,
+      "actualOk": false,
+      "passed": true
+    },
+    {
+      "path": "test/verify/fixtures/full-receipt-tampered.json",
+      "expectedOk": false,
+      "actualOk": false,
+      "passed": true
+    },
+    {
+      "path": "test/verify/fixtures/full-receipt.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "test/verify/fixtures/tampered-receipt.json",
+      "expectedOk": false,
+      "actualOk": false,
+      "passed": true
+    },
+    {
+      "path": "test/verify/fixtures/valid-receipt.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "samples/receipt.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "samples/receipts/composite.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "samples/receipts/doc.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "samples/receipts/pay.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    },
+    {
+      "path": "samples/receipts/principal.json",
+      "expectedOk": true,
+      "actualOk": true,
+      "passed": true
+    }
+  ],
+  "checkpoint": {
+    "path": "test/log/vectors/checkpoint-signed-note.json",
+    "expectedOk": true,
+    "actualOk": true
+  }
+}

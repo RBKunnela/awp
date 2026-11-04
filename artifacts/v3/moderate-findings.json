@@ -1,0 +1,144 @@
+{
+  "evidence": "Supplied host-probe audit, not a successful current live audit",
+  "counts": {
+    "info": 0,
+    "low": 0,
+    "moderate": 8,
+    "high": 0,
+    "critical": 0,
+    "total": 8
+  },
+  "advisory": {
+    "source": 1244623,
+    "name": "minimatch",
+    "dependency": "minimatch",
+    "title": "minimatch has potential denial of service via globparts amplification",
+    "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+    "severity": "moderate",
+    "cwe": [
+      "CWE-405"
+    ],
+    "cvss": {
+      "score": 0,
+      "vectorString": null
+    },
+    "range": ">=7.0.0 <11.0.1"
+  },
+  "packages": [
+    {
+      "name": "@eslint/config-array",
+      "severity": "moderate",
+      "via": [
+        "minimatch"
+      ],
+      "suggestedFix": {
+        "name": "eslint",
+        "version": "9.39.5",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "@typescript-eslint/eslint-plugin",
+      "severity": "moderate",
+      "via": [
+        "@typescript-eslint/parser",
+        "@typescript-eslint/type-utils",
+        "@typescript-eslint/utils"
+      ],
+      "suggestedFix": {
+        "name": "@typescript-eslint/eslint-plugin",
+        "version": "6.15.0",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "@typescript-eslint/parser",
+      "severity": "moderate",
+      "via": [
+        "@typescript-eslint/typescript-estree"
+      ],
+      "suggestedFix": {
+        "name": "@typescript-eslint/parser",
+        "version": "6.15.0",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "@typescript-eslint/type-utils",
+      "severity": "moderate",
+      "via": [
+        "@typescript-eslint/typescript-estree",
+        "@typescript-eslint/utils"
+      ],
+      "suggestedFix": {
+        "name": "@typescript-eslint/eslint-plugin",
+        "version": "6.15.0",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "@typescript-eslint/typescript-estree",
+      "severity": "moderate",
+      "via": [
+        "minimatch"
+      ],
+      "suggestedFix": {
+        "name": "@typescript-eslint/parser",
+        "version": "6.15.0",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "@typescript-eslint/utils",
+      "severity": "moderate",
+      "via": [
+        "@typescript-eslint/typescript-estree"
+      ],
+      "suggestedFix": {
+        "name": "@typescript-eslint/eslint-plugin",
+        "version": "6.15.0",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "eslint",
+      "severity": "moderate",
+      "via": [
+        "@eslint/config-array",
+        "minimatch"
+      ],
+      "suggestedFix": {
+        "name": "eslint",
+        "version": "9.39.5",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    },
+    {
+      "name": "minimatch",
+      "severity": "moderate",
+      "via": [
+        "https://github.com/advisories/GHSA-g3hv-75wg-m249"
+      ],
+      "suggestedFix": {
+        "name": "eslint",
+        "version": "9.39.5",
+        "isSemVerMajor": true
+      },
+      "projectDevOnly": true
+    }
+  ],
+  "lockedMinimatch": "10.2.6",
+  "callerRanges": {
+    "eslint": "^10.2.6",
+    "@eslint/config-array": "^10.2.4",
+    "@typescript-eslint/typescript-estree": "^10.2.2"
+  },
+  "disposition": "Accept these supplied-probe Moderate findings only as development-toolchain residuals: patched minimatch >=11.0.1 is outside the supported callers' ^10 dependency ranges; npm suggests direct major downgrades inconsistent with the required toolchain. No override, allowlist, or threshold reduction. Current live audit must still pass independently."
+}

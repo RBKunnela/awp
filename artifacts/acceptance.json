@@ -1,59 +1,155 @@
 {
+  "readyForParviGov": false,
+  "verdict": "NOT READY",
+  "correctedBaseCommit": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+  "repairSourceCommit": "d09153e3d2dfd279d585823a64a64b1d3ad492d8",
+  "gitStore": ".r5-git",
   "node": "v26.7.0",
   "npm": "11.19.0",
-  "environment": {
-    "npmCache": "/tmp/awp-zod4-npm-cache",
-    "fetchRetries": 0,
-    "fetchTimeoutMs": 10000,
-    "vitestMaxForks": 2,
-    "vitestMinForks": 1
-  },
-  "gates": [
-    {
-      "gate": "npm-ci",
-      "command": "npm ci --ignore-scripts",
-      "exitCode": 1,
-      "seconds": 2.249,
-      "log": "artifacts/npm-ci.log"
+  "ciNode": "24",
+  "pipefail": true,
+  "pipelineExitPreservation": "PIPESTATUS[0]; aggregate script returns nonzero if any gate fails",
+  "credentialsAccessed": false,
+  "gates": {
+    "cleanInstall": {
+      "command": "npm --offline ci --ignore-scripts",
+      "exit": 1,
+      "passed": false
     },
-    {
-      "gate": "type-check",
+    "fullAudit": {
+      "command": "npm audit --audit-level=high --json",
+      "exit": 1,
+      "passed": false
+    },
+    "productionAudit": {
+      "command": "npm audit --omit=dev --audit-level=high --json",
+      "exit": 1,
+      "passed": false
+    },
+    "typeCheck": {
       "command": "npm run type-check",
-      "exitCode": 0,
-      "seconds": 2.808,
-      "log": "artifacts/type-check.log"
+      "exit": 2,
+      "passed": false
     },
-    {
-      "gate": "lint",
+    "lint": {
       "command": "npm run lint",
-      "exitCode": 0,
-      "seconds": 2.746,
-      "log": "artifacts/lint.log"
+      "exit": 127,
+      "passed": false
     },
-    {
-      "gate": "build",
+    "build": {
       "command": "npm run build",
-      "exitCode": 0,
-      "seconds": 2.11,
-      "log": "artifacts/build.log"
+      "exit": 0,
+      "passed": true
     },
-    {
-      "gate": "test",
+    "tests": {
       "command": "npm test",
-      "exitCode": 0,
-      "seconds": 7.901,
-      "log": "artifacts/test.log"
+      "exit": 127,
+      "passed": false
+    },
+    "coverage": {
+      "command": "npm run test:coverage",
+      "exit": 127,
+      "passed": false
     }
+  },
+  "liveAuditCounts": null,
+  "liveProductionAuditCounts": null,
+  "suppliedProbeAuditCounts": {
+    "info": 0,
+    "low": 0,
+    "moderate": 8,
+    "high": 0,
+    "critical": 0,
+    "total": 8
+  },
+  "currentVitest5": {
+    "testCount": null,
+    "skipped": null,
+    "failures": null,
+    "measuredCoverage": null,
+    "reason": "Required tarballs unavailable; clean install failed"
+  },
+  "preservedHistoricalBaseline": {
+    "testCount": 551,
+    "testFiles": 27,
+    "skipped": 0,
+    "failures": 0,
+    "measuredCoverage": {
+      "lines": 92.92,
+      "statements": 92.92,
+      "branches": 86.42,
+      "functions": 96.79
+    },
+    "scope": "Previously measured original toolchain; not a Vitest 5 result"
+  },
+  "thresholds": {
+    "lines": 80,
+    "statements": 80,
+    "branches": 80,
+    "functions": 80
+  },
+  "package": {
+    "sourceCommit": "d09153e3d2dfd279d585823a64a64b1d3ad492d8",
+    "package": "agent-witness-protocol@0.3.0",
+    "path": "artifacts/agent-witness-protocol-0.3.0.tgz",
+    "sha256": "40b3cd49044e0426dad2aa61692793b4a37a4b6c68eeabd293ff794e9754091d",
+    "size": 174971,
+    "unpackedSize": 659818,
+    "entryCount": 126,
+    "deterministic": {
+      "cleanBuilds": 2,
+      "packs": 2,
+      "identicalBytes": true
+    },
+    "unexpectedEntries": [],
+    "previousArchiveComparison": {
+      "sha256": "fcafa51407a024e7e0374eaa5cdd5c9a7509a4125608dcfc2253580a71708dd2",
+      "identicalPaths": true,
+      "changedEntries": [
+        "package/package.json"
+      ],
+      "allOtherBytesAndModesUnchanged": true
+    }
+  },
+  "preservation": {
+    "baseCommit": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+    "historicalJson": {
+      "checked": 26,
+      "failures": []
+    },
+    "unchangedPaths": [
+      "src",
+      "test",
+      "bin",
+      "samples",
+      "vitest.config.ts",
+      "tsconfig.json",
+      "tsconfig.build.json"
+    ],
+    "diffPaths": [],
+    "thresholds": {
+      "lines": 80,
+      "functions": 80,
+      "branches": 80,
+      "statements": 80
+    },
+    "packageVersion": "0.3.0"
+  },
+  "historicalRuntimeVerdicts": {
+    "receipts": 12,
+    "passed": 12,
+    "checkpointPassed": true
+  },
+  "blockers": [
+    "76 of 169 locked tarballs absent from accessible normal cache, including 51 required packages",
+    "Registry DNS EAI_AGAIN prevents downloads and live full/production audits",
+    "ESLint 10 and Vitest 5 checks and coverage remain unverified"
   ],
-  "cleanInstallPassed": false,
-  "validationTooling": "After failed clean npm ci, restored isolated local tooling copied from /tmp/awp-redteam-relay/awp/node_modules; Zod replaced with integrity-checked cached 4.6.7 tarball. This is fallback validation, not a successful clean install.",
-  "audit": {
-    "command": "npm audit --audit-level=high --json",
-    "exitCode": 1,
-    "liveGatePassed": false,
-    "highCount": null,
-    "criticalCount": null,
-    "rawResult": "artifacts/npm-audit.json",
-    "stderr": "artifacts/npm-audit.stderr.log"
-  }
+  "completionRequires": [
+    "Successful clean npm ci --ignore-scripts",
+    "Successful full audit: zero High/Critical; only justified toolchain Moderates",
+    "Successful production audit: zero findings",
+    "Successful type-check, lint, build, all 551 tests with no failures/skips, measured coverage >=80% in all four categories"
+  ],
+  "noPublishPushMergeDeploy": true
 }

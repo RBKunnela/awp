@@ -1,38 +1,27 @@
 {
-  "cachedPackage": "zod@4.6.7",
-  "origin": "pre-existing npm cache; live registry unavailable",
-  "expectedIntegrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",
-  "actualIntegrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",
-  "integrityMatches": true,
-  "tarballSha256": "84efd155bed93270286e793fc951be270b536cbd5b0eeb111f0fa3967201d698",
-  "tooling": {
-    "typescript": {
-      "installed": "5.9.3",
-      "locked": "5.9.3"
-    },
-    "eslint": {
-      "installed": "8.57.1",
-      "locked": "8.57.1"
-    },
-    "vitest": {
-      "installed": "2.1.9",
-      "locked": "2.1.9"
-    },
-    "@types/node": {
-      "installed": "22.20.0",
-      "locked": "22.20.0"
-    },
-    "@typescript-eslint/parser": {
-      "installed": "8.61.1",
-      "locked": "8.61.1"
-    },
-    "@typescript-eslint/eslint-plugin": {
-      "installed": "8.61.1",
-      "locked": "8.61.1"
-    },
-    "zod": {
-      "installed": "4.6.7",
-      "locked": "4.6.7"
-    }
-  }
+  "baseCommit": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+  "repairSourceCommit": "d09153e3d2dfd279d585823a64a64b1d3ad492d8",
+  "package": "agent-witness-protocol@0.3.0",
+  "runtimeDependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.0",
+    "@typescript-eslint/eslint-plugin": "8.72.1",
+    "@typescript-eslint/parser": "8.72.1",
+    "@vitest/coverage-v8": "5.1.0",
+    "eslint": "10.14.0",
+    "globals": "17.14.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  },
+  "packageLockSha256": "b28f4f5507f6d5e5f62a69aa111a4442236451a49dfa56778e89ca84606f6587",
+  "generation": "Arborist.reify from project package.json using integrity-checked registry packuments; no probe lock entries copied",
+  "probeMatchingEntries": 167,
+  "additionalDependencyFreeDevPackages": [
+    "@eslint/js@10.0.1",
+    "globals@17.14.0"
+  ],
+  "liveAuditVerified": false
 }

@@ -1,17 +1,25 @@
 {
-  "sourceCommit": "fe627e5364bb2bd4c1f65b3cbceee11f319d509e",
+  "sourceCommit": "d09153e3d2dfd279d585823a64a64b1d3ad492d8",
   "package": "agent-witness-protocol@0.3.0",
-  "path": "/opt/pedro/projects/awp-zod4-r5-20261104/artifacts/agent-witness-protocol-0.3.0.tgz",
-  "sha256": "fcafa51407a024e7e0374eaa5cdd5c9a7509a4125608dcfc2253580a71708dd2",
+  "path": "artifacts/agent-witness-protocol-0.3.0.tgz",
+  "sha256": "40b3cd49044e0426dad2aa61692793b4a37a4b6c68eeabd293ff794e9754091d",
+  "size": 174971,
+  "unpackedSize": 659818,
+  "entryCount": 126,
   "deterministic": {
-    "builds": 2,
+    "cleanBuilds": 2,
     "packs": 2,
     "identicalBytes": true
   },
-  "size": 174965,
-  "unpackedSize": 659780,
-  "entryCount": 126,
-  "npmIntegrity": "sha512-Oz9lmUQwBqyaL0UhseTywpL5YODNsQArB+L6V2+85qltQdHscejOvMt2QELPtXDpYMJ5UmsInhY+kBuAFBTltQ==",
+  "unexpectedEntries": [],
+  "previousArchiveComparison": {
+    "sha256": "fcafa51407a024e7e0374eaa5cdd5c9a7509a4125608dcfc2253580a71708dd2",
+    "identicalPaths": true,
+    "changedEntries": [
+      "package/package.json"
+    ],
+    "allOtherBytesAndModesUnchanged": true
+  },
   "files": [
     {
       "path": "CHANGELOG.md",
@@ -585,7 +593,7 @@
     },
     {
       "path": "package.json",
-      "size": 2597,
+      "size": 2635,
       "mode": 420
     },
     {
@@ -643,11 +651,5 @@
       "size": 10901,
       "mode": 420
     }
-  ],
-  "checks": {
-    "requiredEntries": "passed",
-    "contentAllowlist": "passed",
-    "privateKeyScan": "passed",
-    "publicZod4Declarations": "passed"
-  }
+  ]
 }

@@ -3,10 +3,10 @@
     "id": "agent-witness-protocol@0.3.0",
     "name": "agent-witness-protocol",
     "version": "0.3.0",
-    "size": 174965,
-    "unpackedSize": 659780,
-    "shasum": "a0325683e0dc4458a830313fe936453178e0fbcd",
-    "integrity": "sha512-Oz9lmUQwBqyaL0UhseTywpL5YODNsQArB+L6V2+85qltQdHscejOvMt2QELPtXDpYMJ5UmsInhY+kBuAFBTltQ==",
+    "size": 174971,
+    "unpackedSize": 659818,
+    "shasum": "a96ec09b059a02c5d0498011b1fa9ac34e3bcebb",
+    "integrity": "sha512-UhWcoZaadf70zGDBd8hVAXwmCXceu2jOUOSrIMHZfe1uxfBgN4l+/bm8DECjXu0T8ebZAZhJY2SX/L1awfhGLw==",
     "filename": "agent-witness-protocol-0.3.0.tgz",
     "files": [
       {
@@ -581,7 +581,7 @@
       },
       {
         "path": "package.json",
-        "size": 2597,
+        "size": 2635,
         "mode": 420
       },
       {

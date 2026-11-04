@@ -1,0 +1,24 @@
+{
+  "baseCommit": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+  "historicalJson": {
+    "checked": 26,
+    "failures": []
+  },
+  "unchangedPaths": [
+    "src",
+    "test",
+    "bin",
+    "samples",
+    "vitest.config.ts",
+    "tsconfig.json",
+    "tsconfig.build.json"
+  ],
+  "diffPaths": [],
+  "thresholds": {
+    "lines": 80,
+    "functions": 80,
+    "branches": 80,
+    "statements": 80
+  },
+  "packageVersion": "0.3.0"
+}

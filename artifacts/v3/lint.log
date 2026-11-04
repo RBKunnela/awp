@@ -1,0 +1,5 @@
+
+> agent-witness-protocol@0.3.0 lint
+> eslint .
+
+sh: 1: eslint: not found

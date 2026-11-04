@@ -1,0 +1,655 @@
+{
+  "sourceCommit": "d09153e3d2dfd279d585823a64a64b1d3ad492d8",
+  "package": "agent-witness-protocol@0.3.0",
+  "path": "artifacts/agent-witness-protocol-0.3.0.tgz",
+  "sha256": "40b3cd49044e0426dad2aa61692793b4a37a4b6c68eeabd293ff794e9754091d",
+  "size": 174971,
+  "unpackedSize": 659818,
+  "entryCount": 126,
+  "deterministic": {
+    "cleanBuilds": 2,
+    "packs": 2,
+    "identicalBytes": true
+  },
+  "unexpectedEntries": [],
+  "previousArchiveComparison": {
+    "sha256": "fcafa51407a024e7e0374eaa5cdd5c9a7509a4125608dcfc2253580a71708dd2",
+    "identicalPaths": true,
+    "changedEntries": [
+      "package/package.json"
+    ],
+    "allOtherBytesAndModesUnchanged": true
+  },
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "size": 3782,
+      "mode": 420
+    },
+    {
+      "path": "LICENSE",
+      "size": 11357,
+      "mode": 420
+    },
+    {
+      "path": "NOTICE",
+      "size": 933,
+      "mode": 420
+    },
+    {
+      "path": "README.md",
+      "size": 28041,
+      "mode": 420
+    },
+    {
+      "path": "SECURITY.md",
+      "size": 8257,
+      "mode": 420
+    },
+    {
+      "path": "bin/awp.js",
+      "size": 524,
+      "mode": 493
+    },
+    {
+      "path": "dist/anchor/index.d.ts",
+      "size": 2297,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/index.d.ts.map",
+      "size": 759,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/index.js",
+      "size": 1890,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/index.js.map",
+      "size": 454,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/opentimestamps.d.ts",
+      "size": 9375,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/opentimestamps.d.ts.map",
+      "size": 1388,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/opentimestamps.js",
+      "size": 19126,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/opentimestamps.js.map",
+      "size": 11186,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/ots-submit.d.ts",
+      "size": 9898,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/ots-submit.d.ts.map",
+      "size": 2263,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/ots-submit.js",
+      "size": 22334,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/ots-submit.js.map",
+      "size": 13824,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/rfc3161.d.ts",
+      "size": 8996,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/rfc3161.d.ts.map",
+      "size": 1643,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/rfc3161.js",
+      "size": 26350,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/rfc3161.js.map",
+      "size": 18672,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/types.d.ts",
+      "size": 5842,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/types.d.ts.map",
+      "size": 1051,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/types.js",
+      "size": 2175,
+      "mode": 420
+    },
+    {
+      "path": "dist/anchor/types.js.map",
+      "size": 312,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/awp.d.ts",
+      "size": 6675,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/awp.d.ts.map",
+      "size": 1463,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/awp.js",
+      "size": 10519,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/awp.js.map",
+      "size": 6494,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/index.d.ts",
+      "size": 611,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/index.d.ts.map",
+      "size": 234,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/index.js",
+      "size": 721,
+      "mode": 420
+    },
+    {
+      "path": "dist/cli/index.js.map",
+      "size": 413,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/canonical-json.d.ts",
+      "size": 3374,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/canonical-json.d.ts.map",
+      "size": 541,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/canonical-json.js",
+      "size": 3778,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/canonical-json.js.map",
+      "size": 1038,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/dsse.d.ts",
+      "size": 10610,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/dsse.d.ts.map",
+      "size": 2402,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/dsse.js",
+      "size": 17285,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/dsse.js.map",
+      "size": 10545,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/index.d.ts",
+      "size": 1702,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/index.d.ts.map",
+      "size": 653,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/index.js",
+      "size": 1390,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/index.js.map",
+      "size": 412,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/statement.d.ts",
+      "size": 5925,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/statement.d.ts.map",
+      "size": 1389,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/statement.js",
+      "size": 6746,
+      "mode": 420
+    },
+    {
+      "path": "dist/envelope/statement.js.map",
+      "size": 2991,
+      "mode": 420
+    },
+    {
+      "path": "dist/index.d.ts",
+      "size": 1824,
+      "mode": 420
+    },
+    {
+      "path": "dist/index.d.ts.map",
+      "size": 283,
+      "mode": 420
+    },
+    {
+      "path": "dist/index.js",
+      "size": 1822,
+      "mode": 420
+    },
+    {
+      "path": "dist/index.js.map",
+      "size": 281,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/checkpoint.d.ts",
+      "size": 10986,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/checkpoint.d.ts.map",
+      "size": 2542,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/checkpoint.js",
+      "size": 18360,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/checkpoint.js.map",
+      "size": 11156,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/index.d.ts",
+      "size": 2166,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/index.d.ts.map",
+      "size": 802,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/index.js",
+      "size": 1843,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/index.js.map",
+      "size": 553,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/merkle-rfc9162.d.ts",
+      "size": 8943,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/merkle-rfc9162.d.ts.map",
+      "size": 1034,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/merkle-rfc9162.js",
+      "size": 10694,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/merkle-rfc9162.js.map",
+      "size": 3157,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/proofs.d.ts",
+      "size": 8672,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/proofs.d.ts.map",
+      "size": 1133,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/proofs.js",
+      "size": 12074,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/proofs.js.map",
+      "size": 5226,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/store.d.ts",
+      "size": 7904,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/store.d.ts.map",
+      "size": 1476,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/store.js",
+      "size": 7855,
+      "mode": 420
+    },
+    {
+      "path": "dist/log/store.js.map",
+      "size": 2622,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/checkpoint.d.ts",
+      "size": 3599,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/checkpoint.d.ts.map",
+      "size": 592,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/checkpoint.js",
+      "size": 3458,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/checkpoint.js.map",
+      "size": 840,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/index.d.ts",
+      "size": 1136,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/index.d.ts.map",
+      "size": 360,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/index.js",
+      "size": 965,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/index.js.map",
+      "size": 229,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/proof.d.ts",
+      "size": 7792,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/proof.d.ts.map",
+      "size": 1548,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/proof.js",
+      "size": 8047,
+      "mode": 420
+    },
+    {
+      "path": "dist/ops/proof.js.map",
+      "size": 3179,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/index.d.ts",
+      "size": 1263,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/index.d.ts.map",
+      "size": 745,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/index.js",
+      "size": 869,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/index.js.map",
+      "size": 421,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/limits.d.ts",
+      "size": 513,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/limits.d.ts.map",
+      "size": 168,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/limits.js",
+      "size": 437,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/limits.js.map",
+      "size": 361,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/profiles.d.ts",
+      "size": 4343,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/profiles.d.ts.map",
+      "size": 1126,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/profiles.js",
+      "size": 8895,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/profiles.js.map",
+      "size": 3786,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/witness-record.d.ts",
+      "size": 24527,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/witness-record.d.ts.map",
+      "size": 3919,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/witness-record.js",
+      "size": 16819,
+      "mode": 420
+    },
+    {
+      "path": "dist/schema/witness-record.js.map",
+      "size": 8116,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/checks.d.ts",
+      "size": 13007,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/checks.d.ts.map",
+      "size": 1922,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/checks.js",
+      "size": 27310,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/checks.js.map",
+      "size": 13459,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/index.d.ts",
+      "size": 1065,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/index.d.ts.map",
+      "size": 442,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/index.js",
+      "size": 937,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/index.js.map",
+      "size": 338,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/verify.d.ts",
+      "size": 4922,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/verify.d.ts.map",
+      "size": 868,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/verify.js",
+      "size": 6300,
+      "mode": 420
+    },
+    {
+      "path": "dist/verify/verify.js.map",
+      "size": 2475,
+      "mode": 420
+    },
+    {
+      "path": "package.json",
+      "size": 2635,
+      "mode": 420
+    },
+    {
+      "path": "samples/profiles/composite.json",
+      "size": 2454,
+      "mode": 420
+    },
+    {
+      "path": "samples/profiles/doc.json",
+      "size": 1273,
+      "mode": 420
+    },
+    {
+      "path": "samples/profiles/pay.json",
+      "size": 1826,
+      "mode": 420
+    },
+    {
+      "path": "samples/profiles/principal.json",
+      "size": 1994,
+      "mode": 420
+    },
+    {
+      "path": "samples/profiles/README.md",
+      "size": 2410,
+      "mode": 420
+    },
+    {
+      "path": "samples/receipt.json",
+      "size": 4167,
+      "mode": 420
+    },
+    {
+      "path": "samples/receipts/composite.json",
+      "size": 4875,
+      "mode": 420
+    },
+    {
+      "path": "samples/receipts/doc.json",
+      "size": 3565,
+      "mode": 420
+    },
+    {
+      "path": "samples/receipts/pay.json",
+      "size": 4173,
+      "mode": 420
+    },
+    {
+      "path": "samples/receipts/principal.json",
+      "size": 4399,
+      "mode": 420
+    },
+    {
+      "path": "src/schema/witness-record.schema.json",
+      "size": 10901,
+      "mode": 420
+    }
+  ]
+}
