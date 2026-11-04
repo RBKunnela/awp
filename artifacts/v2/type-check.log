@@ -1,0 +1,5 @@
+
+> agent-witness-protocol@0.3.0 type-check
+> tsc --noEmit
+
+sh: 1: tsc: not found

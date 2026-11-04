@@ -1,0 +1,40 @@
+{
+  "requiredSourceCommit": "721bb75823381723d2b9e9af5a14b202ee260af0",
+  "availableWorktreeHead": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+  "isolatedMetadataHead": "fe627e5364bb2bd4c1f65b3cbceee11f319d509e",
+  "requiredSourcePresent": false,
+  "assignedModel": "gpt-6.1-sol",
+  "assignedReasoningEffort": "xhigh",
+  "runtimeAssistantIdentity": "Codex (GPT-6 family per session instructions)",
+  "runtimeModelId": null,
+  "runtimeReasoningEffort": null,
+  "runtimeRouteIndependentlyVerified": false,
+  "router": "Alan",
+  "modelSwitchAttempted": false,
+  "delegationPerformed": false,
+  "sourceChangesMade": false,
+  "baselineCoverageThresholds": {
+    "lines": 80,
+    "functions": 80,
+    "branches": 80,
+    "statements": 80
+  },
+  "requiredCoverageThresholds": {
+    "lines": 100,
+    "functions": 100,
+    "branches": 100,
+    "statements": 100
+  },
+  "priorEvidencePreservedAt": "artifacts/prior-r5",
+  "hostAudit": {
+    "path": "artifacts/prior-r5/host-npm-audit.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 11,
+      "high": 6,
+      "critical": 3,
+      "total": 20
+    }
+  }
+}

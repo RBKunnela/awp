@@ -1,0 +1,59 @@
+{
+  "node": "v26.7.0",
+  "npm": "11.19.0",
+  "environment": {
+    "npmCache": "/tmp/awp-zod4-npm-cache",
+    "fetchRetries": 0,
+    "fetchTimeoutMs": 10000,
+    "vitestMaxForks": 2,
+    "vitestMinForks": 1
+  },
+  "gates": [
+    {
+      "gate": "npm-ci",
+      "command": "npm ci --ignore-scripts",
+      "exitCode": 1,
+      "seconds": 2.249,
+      "log": "artifacts/npm-ci.log"
+    },
+    {
+      "gate": "type-check",
+      "command": "npm run type-check",
+      "exitCode": 0,
+      "seconds": 2.808,
+      "log": "artifacts/type-check.log"
+    },
+    {
+      "gate": "lint",
+      "command": "npm run lint",
+      "exitCode": 0,
+      "seconds": 2.746,
+      "log": "artifacts/lint.log"
+    },
+    {
+      "gate": "build",
+      "command": "npm run build",
+      "exitCode": 0,
+      "seconds": 2.11,
+      "log": "artifacts/build.log"
+    },
+    {
+      "gate": "test",
+      "command": "npm test",
+      "exitCode": 0,
+      "seconds": 7.901,
+      "log": "artifacts/test.log"
+    }
+  ],
+  "cleanInstallPassed": false,
+  "validationTooling": "After failed clean npm ci, restored isolated local tooling copied from /tmp/awp-redteam-relay/awp/node_modules; Zod replaced with integrity-checked cached 4.6.7 tarball. This is fallback validation, not a successful clean install.",
+  "audit": {
+    "command": "npm audit --audit-level=high --json",
+    "exitCode": 1,
+    "liveGatePassed": false,
+    "highCount": null,
+    "criticalCount": null,
+    "rawResult": "artifacts/npm-audit.json",
+    "stderr": "artifacts/npm-audit.stderr.log"
+  }
+}

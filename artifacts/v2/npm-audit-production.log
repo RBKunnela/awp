@@ -1,0 +1,4 @@
+npm warn audit request to https://registry.npmjs.org/-/npm/v1/security/advisories/bulk failed, reason: getaddrinfo EAI_AGAIN registry.npmjs.org
+undefined
+npm error audit endpoint returned an error
+npm error A complete log of this run can be found in: /tmp/awp-zod4-r5-v2-npm-cache/_logs/2026-11-04T21_18_23_266Z-debug-0.log

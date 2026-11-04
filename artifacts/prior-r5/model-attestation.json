@@ -1,0 +1,9 @@
+{
+  "requestedModel": "gpt-6.1-sol",
+  "requestedReasoningEffort": "xhigh",
+  "runtimeAssistantIdentity": "Codex (GPT-6 family per session instructions)",
+  "runtimeModelId": null,
+  "runtimeReasoningEffort": null,
+  "routeAttested": false,
+  "reason": "The supplied harness exposes no runtime model/effort metadata; the six non-secret model/effort environment names checked were not set. The requested route cannot be independently attested. No router change was attempted; Alan remains sole router."
+}

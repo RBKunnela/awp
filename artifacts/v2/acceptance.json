@@ -1,0 +1,130 @@
+{
+  "verdict": "NOT READY for ParviGov consumption",
+  "requiredSourceCommit": "721bb75823381723d2b9e9af5a14b202ee260af0",
+  "availableSourceCommit": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+  "dependencyRepairCompleted": false,
+  "sourceOrDependencyChanges": false,
+  "packageVersion": "0.3.0",
+  "hostFullAudit": {
+    "info": 0,
+    "low": 0,
+    "moderate": 11,
+    "high": 6,
+    "critical": 3,
+    "total": 20
+  },
+  "hostProductionAudit": {
+    "total": 0,
+    "basis": "User-verified host result; not reproduced here"
+  },
+  "liveFullAudit": {
+    "exit": 1,
+    "counts": null,
+    "error": "EAI_AGAIN"
+  },
+  "liveProductionAudit": {
+    "exit": 1,
+    "counts": null,
+    "error": "EAI_AGAIN"
+  },
+  "gateExitCodes": {
+    "baseline-build": 0,
+    "baseline-lint": 0,
+    "baseline-test-coverage": 1,
+    "baseline-type-check": 0,
+    "build": 127,
+    "lint": 127,
+    "npm-audit-json": 1,
+    "npm-audit-production-json": 1,
+    "npm-audit-production": 1,
+    "npm-audit": 1,
+    "npm-ci": 1,
+    "npm-pack-dry-run": 0,
+    "npm-pack": 0,
+    "package-reproducibility": 0,
+    "security-checks": 0,
+    "test": 127,
+    "type-check": 127
+  },
+  "cleanInstall": {
+    "exit": 1,
+    "nodeModulesAbsentAtStart": true,
+    "error": "EAI_AGAIN fetching zod-4.6.7.tgz",
+    "removalCommandRejected": true,
+    "safeAlternative": "Existing node_modules renamed before npm ci; restored after failed acceptance checks"
+  },
+  "baselineOnly": {
+    "tooling": "Original installed Vitest 2.1.9 and coverage-v8 2.1.9; not a successful clean install",
+    "passedTests": 551,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "testFilesPassed": 27,
+    "coverage": {
+      "lines": {
+        "total": 2769,
+        "covered": 2573,
+        "skipped": 0,
+        "pct": 92.92
+      },
+      "statements": {
+        "total": 2769,
+        "covered": 2573,
+        "skipped": 0,
+        "pct": 92.92
+      },
+      "functions": {
+        "total": 156,
+        "covered": 151,
+        "skipped": 0,
+        "pct": 96.79
+      },
+      "branches": {
+        "total": 899,
+        "covered": 777,
+        "skipped": 0,
+        "pct": 86.42
+      },
+      "branchesTrue": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "coverageExit": 1,
+    "requiredCoveragePercent": 100
+  },
+  "package": {
+    "path": "artifacts/agent-witness-protocol-0.3.0.tgz",
+    "sha256": "fcafa51407a024e7e0374eaa5cdd5c9a7509a4125608dcfc2253580a71708dd2",
+    "entries": 126,
+    "deterministic": true,
+    "scope": "Reproduction of unchanged available source, not a repaired candidate"
+  },
+  "sourceBundle": {
+    "path": "artifacts/awp-zod4-r5-source-v2.bundle",
+    "sha256": "f5ae6ebcc2f97a757adfa705ef26fe96b03458f588aecacb353eb17297bbcf3c",
+    "tip": "5906b16d5d0e433b94cf23a0eb222fef114f9a75",
+    "prerequisite": "45080e12f157b0e25ad3676004473cc4cf2505c2",
+    "scope": "Unrepaired available source only; does not contain required source commit"
+  },
+  "blockers": [
+    "Required source commit is absent",
+    "Registry DNS is unavailable",
+    "20 known development findings remain unresolved",
+    "Available baseline does not meet 100% coverage"
+  ],
+  "route": "See source-and-route.json; assigned gpt-6.1-sol/xhigh; exact runtime identity is unexposed",
+  "hygiene": {
+    "archiveEntriesScanned": 126,
+    "rules": 6,
+    "findings": [],
+    "dryRunMatchesRealPack": true,
+    "historicalFixtureHashesChecked": 26,
+    "historicalFixtureHashFailures": 0,
+    "sourceTestsDependenciesAndConfigsUnchanged": true,
+    "scope": "Mechanical hygiene and package checks only; no dependency advisory repair inferred",
+    "diffCheck": "passed in both Git stores",
+    "changedFileSecretScanFindings": 0
+  }
+}

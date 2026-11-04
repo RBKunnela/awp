@@ -1,0 +1,66 @@
+{
+  "baseCommit": "45080e12f157b0e25ad3676004473cc4cf2505c2",
+  "lockfile": {
+    "passed": true,
+    "declaredZod": "4.6.7",
+    "zod": [
+      {
+        "path": "node_modules/zod",
+        "version": "4.6.7",
+        "resolved": "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz",
+        "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="
+      }
+    ],
+    "scope": "Mechanical GHSA-mrhx-c7xc-m3w5 version-floor check only; no live High/Critical count inferred."
+  },
+  "historicalJson": {
+    "checked": 26,
+    "failures": []
+  },
+  "changedFileSecretScan": {
+    "scanner": "six focused mechanical rules in tools/check-zod4-r5.mjs",
+    "files": 38,
+    "paths": [
+      ".gitignore",
+      "CHANGELOG.md",
+      "RESULT-AWP-ZOD4-R5.md",
+      "SECURITY.md",
+      "artifacts/SHA256SUMS",
+      "artifacts/acceptance.json",
+      "artifacts/build.log",
+      "artifacts/consumer-cli.log",
+      "artifacts/consumer-install.log",
+      "artifacts/consumer-smoke.json",
+      "artifacts/dependency-provenance.json",
+      "artifacts/lint.log",
+      "artifacts/model-attestation.json",
+      "artifacts/npm-audit.exit",
+      "artifacts/npm-audit.json",
+      "artifacts/npm-audit.stderr.log",
+      "artifacts/npm-ci.log",
+      "artifacts/npm-pack.json",
+      "artifacts/package-manifest.json",
+      "artifacts/package-secret-scan.json",
+      "artifacts/security-checks.json",
+      "artifacts/test.log",
+      "artifacts/type-check.log",
+      "package-lock.json",
+      "package.json",
+      "src/envelope/dsse.ts",
+      "src/schema/index.ts",
+      "src/schema/limits.ts",
+      "src/schema/witness-record.schema.json",
+      "src/schema/witness-record.ts",
+      "src/verify/checks.ts",
+      "test/compatibility/historical-json-sha256.json",
+      "test/compatibility/zod3-behavior.json",
+      "test/schema/zod4-regression.test.ts",
+      "test/verify/collection-limits.test.ts",
+      "test/verify/historical-fixtures.test.ts",
+      "tools/check-zod4-r5.mjs",
+      "tools/pack-zod4-r5.mjs"
+    ],
+    "findings": []
+  },
+  "diffCheck": "passed"
+}
