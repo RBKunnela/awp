@@ -443,7 +443,7 @@ export function verifyNote(note: string, verifier: NoteVerifier): VerifyNoteResu
     return { ok: false, checks };
   }
 
-  let sigOk = false;
+  let sigOk: boolean;
   try {
     sigOk = nodeVerify(
       null,

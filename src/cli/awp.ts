@@ -140,7 +140,7 @@ export function resolveTrustAnchor(
   io: CliIo,
 ): Rfc3161TrustAnchor | undefined {
   if (tsaPubkeyArg === undefined) return undefined;
-  let value = tsaPubkeyArg;
+  let value: string;
   try {
     value = io.readFile(tsaPubkeyArg);
   } catch {
@@ -171,7 +171,7 @@ export function resolvePublicKey(
 ): PublicKeyInput | undefined {
   if (pubkeyArg !== undefined) {
     // Try to read it as a file path; fall back to treating it as an inline value.
-    let value = pubkeyArg;
+    let value: string;
     try {
       value = io.readFile(pubkeyArg);
     } catch {

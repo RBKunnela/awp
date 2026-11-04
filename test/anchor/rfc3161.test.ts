@@ -66,6 +66,20 @@ describe('verifyRfc3161Token — verify against a test TSA (AC3)', () => {
 });
 
 describe('verifyRfc3161Token — tamper & failure paths (fail-closed, AC4)', () => {
+  it.each(['signerInfos', 'genTime', 'signature'] as const)(
+    'rejects a missing final %s field even with valid enclosing DER lengths',
+    (omitField) => {
+      const tsa = makeTsaKeyPair('ecdsa');
+      const { der } = buildTimeStampToken({ data: ROOT, tsa, includeCertificates: true, omitField });
+      expect(() => parseTimeStampToken(der)).toThrow();
+      const r = verifyRfc3161Token(der, ROOT, { trustAnchor: { publicKey: tsa.publicKeyPem } });
+      expect(r.ok).toBe(false);
+      expect(r.checks).toEqual([
+        { name: 'parse', ok: false, reason: expect.stringContaining('malformed RFC 3161 token') },
+      ]);
+    },
+  );
+
   it('FAILS when the message imprint does not match the data (tampered imprint)', () => {
     const tsa = makeTsaKeyPair('rsa');
     const { der } = buildTimeStampToken({ data: ROOT, tsa, corruptImprint: true });

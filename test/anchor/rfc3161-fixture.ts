@@ -104,13 +104,14 @@ function buildTstInfo(opts: {
   imprintHashed: Buffer;
   genTime: Date;
   serial: number;
+  omitGenTime: boolean;
 }): Buffer {
   return seq(
     integer(1), // version
     oid(OID_TSA_POLICY), // policy
     seq(digestAlgId(opts.imprintDigestOid), octetString(opts.imprintHashed)), // messageImprint
     integer(opts.serial), // serialNumber
-    generalizedTime(opts.genTime), // genTime
+    ...(opts.omitGenTime ? [] : [generalizedTime(opts.genTime)]),
   );
 }
 
@@ -165,6 +166,8 @@ export interface BuildTokenOptions {
   includeCertificates?: boolean;
   /** Tamper hook: flip a byte of the SIGNATURE so signature verification FAILS. */
   corruptSignature?: boolean;
+  /** Omit a final mandatory field while keeping enclosing DER lengths valid. */
+  omitField?: 'signerInfos' | 'genTime' | 'signature';
 }
 
 /**
@@ -184,7 +187,10 @@ export function buildTimeStampToken(opts: BuildTokenOptions): { der: Buffer; bas
     imprintHashed[0] = (imprintHashed[0] ?? 0) ^ 0xff;
   }
 
-  const tstInfo = buildTstInfo({ imprintDigestOid: imprintOid, imprintHashed, genTime, serial });
+  const tstInfo = buildTstInfo({
+    imprintDigestOid: imprintOid, imprintHashed, genTime, serial,
+    omitGenTime: opts.omitField === 'genTime',
+  });
 
   // SignerInfo signedAttrs: content-type (= id-ct-TSTInfo) and message-digest (= SHA-256(eContent)).
   const eContentDigest = createHash('sha256').update(tstInfo).digest();
@@ -213,7 +219,7 @@ export function buildTimeStampToken(opts: BuildTokenOptions): { der: Buffer; bas
     digestAlgId(OID_SHA256),
     signedAttrsImplicit,
     seq(oid(sigOid)),
-    octetString(signature),
+    ...(opts.omitField === 'signature' ? [] : [octetString(signature)]),
   );
 
   // EncapsulatedContentInfo ::= SEQ { eContentType, [0] EXPLICIT OCTET STRING eContent }
@@ -226,7 +232,10 @@ export function buildTimeStampToken(opts: BuildTokenOptions): { der: Buffer; bas
     : [];
 
   // SignedData ::= SEQ { version(3), digestAlgorithms SET, encap, [certs]?, signerInfos SET }
-  const signedData = seq(integer(3), set(digestAlgId(OID_SHA256)), encap, ...certificates, set(signerInfo));
+  const signedData = seq(
+    integer(3), set(digestAlgId(OID_SHA256)), encap, ...certificates,
+    ...(opts.omitField === 'signerInfos' ? [] : [set(signerInfo)]),
+  );
 
   // ContentInfo ::= SEQ { id-signedData, [0] EXPLICIT SignedData }
   const contentInfo = seq(oid(OID_SIGNED_DATA), contextExplicit(0, signedData));

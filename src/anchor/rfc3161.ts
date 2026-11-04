@@ -534,7 +534,7 @@ function parseTokenInternal(tokenDer: Uint8Array): ParsedToken {
   while (idx < sdChildren.length && ((sdChildren[idx] as Tlv).tag & 0xe0) === 0xa0) {
     idx += 1;
   }
-  const signerInfos = expectTag(sdChildren[idx++] as Tlv, TAG_SET, 'SignedData.signerInfos');
+  const signerInfos = expectTag(sdChildren[idx] as Tlv, TAG_SET, 'SignedData.signerInfos');
 
   // EncapsulatedContentInfo ::= SEQUENCE { eContentType OID, eContent [0] EXPLICIT OCTET STRING }
   const encapChildren = readChildren(encap.content);
@@ -566,7 +566,7 @@ function parseTstInfo(eContent: Buffer): Omit<ParsedTst, 'eContent'> {
   const policyOid = decodeOid(expectTag(children[i++] as Tlv, TAG_OID, 'TSTInfo.policy').content);
   const messageImprint = expectTag(children[i++] as Tlv, TAG_SEQUENCE, 'TSTInfo.messageImprint');
   const serialNumber = decodeIntegerToDecimal(expectTag(children[i++] as Tlv, TAG_INTEGER, 'TSTInfo.serialNumber').content);
-  const genTime = decodeGeneralizedTime(expectTag(children[i++] as Tlv, TAG_GENERALIZED_TIME, 'TSTInfo.genTime').content);
+  const genTime = decodeGeneralizedTime(expectTag(children[i] as Tlv, TAG_GENERALIZED_TIME, 'TSTInfo.genTime').content);
 
   // messageImprint ::= SEQUENCE { hashAlgorithm AlgorithmIdentifier, hashedMessage OCTET STRING }
   const miChildren = readChildren(messageImprint.content);
@@ -619,7 +619,7 @@ function parseSignerInfo(content: Buffer): ParsedSigner {
   const sigOid = decodeOid(expectTag(readChildren(sigAlg.content)[0] as Tlv, TAG_OID, 'signatureAlgorithm OID').content);
   const sigSpec = SIG_OID[sigOid];
   if (sigSpec === undefined) throw new Error(`unknown signatureAlgorithm OID ${sigOid}`);
-  const signature = Buffer.from(expectTag(children[i++] as Tlv, TAG_OCTET_STRING, 'SignerInfo.signature').content);
+  const signature = Buffer.from(expectTag(children[i] as Tlv, TAG_OCTET_STRING, 'SignerInfo.signature').content);
 
   return {
     digestName,

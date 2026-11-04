@@ -124,6 +124,29 @@ describe('cli verify — chain-link via --prev', () => {
 });
 
 describe('cli verify — key resolution', () => {
+  it.each([
+    ['PEM', 'file'], ['PEM', 'inline'], ['base64', 'file'], ['base64', 'inline'],
+  ] as const)('resolves %s public and TSA keys from %s input', (format, source) => {
+    const fixture = JSON.parse(readFileSync(VALID, 'utf8')) as {
+      public_key_pem: string; public_key_raw_base64: string;
+    };
+    const value = format === 'PEM' ? fixture.public_key_pem.trim() : fixture.public_key_raw_base64;
+    const argument = source === 'file' ? 'public-key.txt' : value;
+    const paths: string[] = [];
+    const io: CliIo = {
+      readFile: (path) => {
+        paths.push(path);
+        if (source === 'inline') throw new Error('not a file');
+        return `\n ${value}\n`;
+      },
+      out: () => {}, err: () => {},
+    };
+    const expected = format === 'PEM' ? value : new Uint8Array(Buffer.from(value, 'base64'));
+    expect(resolvePublicKey(argument, null, io)).toEqual(expected);
+    expect(resolveTrustAnchor(argument, true, io)).toEqual({ publicKey: expected, qualified: true });
+    expect(paths).toEqual([argument, argument]);
+  });
+
   it('uses an embedded public_key_pem when --pubkey is omitted', () => {
     const io = capturingIo();
     const code = run(['verify', VALID], io);

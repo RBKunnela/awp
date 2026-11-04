@@ -5,7 +5,8 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/*.config.ts'],
+    // Local Git stores and evidence contain generated copies of package output.
+    ignores: ['.r5-git/**', 'artifacts/**', '**/dist/**', '**/node_modules/**', '**/coverage/**'],
   },
   {
     ...js.configs.recommended,
