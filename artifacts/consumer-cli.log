@@ -1,0 +1,17 @@
+awp verify artifacts/consumer/node_modules/agent-witness-protocol/samples/receipt.json
+
+  [PASS] envelope-shape well-formed DSSE envelope with ≥1 signature
+  [PASS] payloadType  payloadType is "application/vnd.in-toto+json"
+  [PASS] signature    Ed25519 signature verified over DSSE PAE
+  [PASS] statement    valid in-toto Statement; subject binds intent (AC5)
+  [PASS] schema       predicate is a structurally-valid WitnessRecord v0.1
+  [PASS] profile      profile "pay" constraints satisfied
+  [PASS] claim-class  1 verification(s); every claim_class within the honesty boundary
+  [PASS] chain-link   chain.prev_record_hash well-formed (no predecessor supplied to compare)
+  [PASS] checkpoint   signed checkpoint for "awp.example/witness-log-pay" verified: size 4, root 03fdb78d7a3a…
+  [PASS] inclusion    RFC 9162 inclusion proof verified: leaf 1 of 4 reproduces root 03fdb78d7a3a…
+  [PASS] anchor       time bound: this record existed no later than the checkpoint anchored by this proof (trust-minimized); OpenTimestamps confirmed (Bitcoin block 842000)
+
+RESULT: PASS
+
+AWP verify proves integrity-since-witness only: that this record is internally consistent, correctly signed, and unaltered since it was witnessed. It does NOT prove completeness (that every action was recorded), authenticity-at-origin, or the identity of any person.

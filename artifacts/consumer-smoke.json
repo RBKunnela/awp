@@ -1,0 +1,19 @@
+{
+  "source": "isolated offline production install from npm pack tarball",
+  "runtimeInstallExitCode": 0,
+  "dependenciesInstalled": 2,
+  "historicalSignedFixtures": {
+    "envelopesAndReceipts": 12,
+    "positivePassed": 8,
+    "expectedNegativeRejected": 4,
+    "standaloneSignedCheckpointPassed": 1
+  },
+  "baselineSignedCompatibility": {
+    "unchangedValid": 3,
+    "unsafeSizeRejected": 1
+  },
+  "runtimeCleanCiExitCode": 0,
+  "publicZod4TypeCompositionExitCode": 0,
+  "packagedCliExitCode": 0,
+  "installedPackageMatchesArchive": true
+}

@@ -1,0 +1,38 @@
+{
+  "cachedPackage": "zod@4.6.7",
+  "origin": "pre-existing npm cache; live registry unavailable",
+  "expectedIntegrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",
+  "actualIntegrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",
+  "integrityMatches": true,
+  "tarballSha256": "84efd155bed93270286e793fc951be270b536cbd5b0eeb111f0fa3967201d698",
+  "tooling": {
+    "typescript": {
+      "installed": "5.9.3",
+      "locked": "5.9.3"
+    },
+    "eslint": {
+      "installed": "8.57.1",
+      "locked": "8.57.1"
+    },
+    "vitest": {
+      "installed": "2.1.9",
+      "locked": "2.1.9"
+    },
+    "@types/node": {
+      "installed": "22.20.0",
+      "locked": "22.20.0"
+    },
+    "@typescript-eslint/parser": {
+      "installed": "8.61.1",
+      "locked": "8.61.1"
+    },
+    "@typescript-eslint/eslint-plugin": {
+      "installed": "8.61.1",
+      "locked": "8.61.1"
+    },
+    "zod": {
+      "installed": "4.6.7",
+      "locked": "4.6.7"
+    }
+  }
+}
