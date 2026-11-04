@@ -58,7 +58,7 @@ import {
   verify as nodeVerify,
   type KeyObject,
 } from 'node:crypto';
-import { PAYLOAD_TYPE, type WitnessRecord } from '../schema/index.js';
+import { COLLECTION_LIMITS, PAYLOAD_TYPE, type WitnessRecord } from '../schema/index.js';
 import { canonicalJSONBytes } from './canonical-json.js';
 import {
   buildStatement,
@@ -426,6 +426,9 @@ function checkEnvelopeShape(value: unknown): EnvelopeShapeResult {
   const sigs = obj['signatures'];
   if (!Array.isArray(sigs) || sigs.length === 0) {
     return { ok: false, reason: 'envelope.signatures must be a non-empty array' };
+  }
+  if (sigs.length > COLLECTION_LIMITS.signatures) {
+    return { ok: false, reason: `envelope.signatures must contain at most ${COLLECTION_LIMITS.signatures} entries` };
   }
   const signatures: DsseSignature[] = [];
   for (const s of sigs) {

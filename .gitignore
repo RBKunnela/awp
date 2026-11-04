@@ -17,3 +17,8 @@ docs/*.mp4
 
 *.tgz
 
+# Local R5 evidence work; canonical worktree metadata is read-only.
+.r5-git/
+artifacts/consumer/
+artifacts/*.bundle
+

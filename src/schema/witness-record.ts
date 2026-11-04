@@ -34,6 +34,7 @@
  */
 
 import { z } from 'zod';
+import { COLLECTION_LIMITS } from './limits.js';
 
 /**
  * in-toto Statement `_type` for the envelope payload that carries a
@@ -69,15 +70,27 @@ export const PREDICATE_TYPE = 'https://awp.paybotfin.com/witness-record/v1' as c
 /** Lowercase 64-char hex SHA-256, the only digest representation AWP accepts. */
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 
-/** RFC 3339 / ISO-8601 timestamp (the subset the kernel already emits). */
 const sha256Hex = z
   .string()
   .regex(SHA256_HEX, 'must be lowercase 64-char hex SHA-256');
 
-const rfc3339 = z
-  .string()
-  .datetime({ offset: true })
-  .describe('RFC 3339 timestamp');
+/**
+ * Frozen AWP 0.2.1 grammar (Zod 3.25.76 datetime({ offset: true })).
+ * Calendar-valid dates; HH:mm with optional :ss and fractional seconds; Z or
+ * signed HHmm / HH:mm. Offset digits historically had no range restriction.
+ * Validate without normalizing: timestamp text is part of the signed payload.
+ */
+const HISTORICAL_TIMESTAMP = /^((\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\d|3[01])|(0[469]|11)-(0[1-9]|[12]\d|30)|(02)-(0[1-9]|1\d|2[0-8])))T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+
+const rfc3339 = z.string()
+  .regex(HISTORICAL_TIMESTAMP, 'must match the AWP 0.2.1 timestamp grammar')
+  .describe('Historical AWP timestamp (see SECURITY.md)');
+
+const artifactSizeError = 'artifact size must be a safe non-negative integer';
+const artifactSize = z.number({ error: artifactSizeError }).refine(
+  (size) => Number.isSafeInteger(size) && size >= 0,
+  { error: artifactSizeError },
+);
 
 // ---------------------------------------------------------------------------
 // Honesty boundary — the closed enums that make overclaim unrepresentable.
@@ -144,97 +157,81 @@ export type DigestAlg = (typeof DIGEST_ALGS)[number];
 // ---------------------------------------------------------------------------
 
 /** `deployment.software` — AI Act Art. 12 system identity + version. */
-const SoftwareSchema = z
-  .object({
-    name: z.string().min(1),
-    version: z.string().min(1),
-  })
-  .strict();
+const SoftwareSchema = z.strictObject({
+  name: z.string().min(1),
+  version: z.string().min(1),
+});
 
 /**
  * `deployment` block — which deployment's log and key witnessed this record.
  * `node_key_fpr` is the customer-held Ed25519 fingerprint; AWP-the-company holds
  * nothing.
  */
-const DeploymentSchema = z
-  .object({
-    log_id: z.string().min(1).describe('origin string of this deployment log'),
-    node_key_fpr: z.string().min(1).describe('Ed25519 fingerprint — customer key'),
-    software: SoftwareSchema,
-  })
-  .strict();
+const DeploymentSchema = z.strictObject({
+  log_id: z.string().min(1).describe('origin string of this deployment log'),
+  node_key_fpr: z.string().min(1).describe('Ed25519 fingerprint — customer key'),
+  software: SoftwareSchema,
+});
 
 /** `intent.agent` — who acted. Opaque references only; never raw PII. */
-const AgentSchema = z
-  .object({
-    agent_id: z.string().min(1),
-    agent_key_fpr: z.string().min(1),
-    runtime_ref: z.string().min(1),
-  })
-  .strict();
+const AgentSchema = z.strictObject({
+  agent_id: z.string().min(1),
+  agent_key_fpr: z.string().min(1),
+  runtime_ref: z.string().min(1),
+});
 
 /** `intent.policy` — the governance decision recorded with the intent. */
-const PolicySchema = z
-  .object({
-    policy_id: z.string().min(1),
-    policy_hash: sha256Hex,
-    decision: z.enum(['allow', 'deny', 'escalate']),
-  })
-  .strict();
+const PolicySchema = z.strictObject({
+  policy_id: z.string().min(1),
+  policy_hash: sha256Hex,
+  decision: z.enum(['allow', 'deny', 'escalate']),
+});
 
 /**
  * `intent` block — FROM THE KERNEL, semantics unchanged (AWP spec §4). Field
  * names align with `paybot`'s `ActionIntent` kernel: `action` (the verb),
  * `target_ref`, `params_hash`, start/end timestamps, and the policy decision.
  */
-const IntentSchema = z
-  .object({
-    agent: AgentSchema,
-    action: z.string().min(1).describe('verb, e.g. payment.refund | doc.generate'),
-    target_ref: z.string().min(1).describe('opaque customer ref'),
-    params_hash: sha256Hex,
-    started_at: rfc3339,
-    ended_at: rfc3339,
-    policy: PolicySchema,
-  })
-  .strict();
+const IntentSchema = z.strictObject({
+  agent: AgentSchema,
+  action: z.string().min(1).describe('verb, e.g. payment.refund | doc.generate'),
+  target_ref: z.string().min(1).describe('opaque customer ref'),
+  params_hash: sha256Hex,
+  started_at: rfc3339,
+  ended_at: rfc3339,
+  policy: PolicySchema,
+});
 
 /**
  * `authorization.credential.challenge_binding` — the WebAuthn path (PSD2
  * dynamic-linking shape). One of the two intent-binding mechanisms the
  * `principal` profile requires.
  */
-const ChallengeBindingSchema = z
-  .object({
-    challenge: z.string().min(1).describe('H(canonical_intent) || server_nonce'),
-    canonicalization: z.string().min(1).describe('versioned scheme id'),
-    evidence_hash: sha256Hex,
-    display_mechanism: z.enum(['none', 'spc', 'customer-ui-asserted']),
-  })
-  .strict();
+const ChallengeBindingSchema = z.strictObject({
+  challenge: z.string().min(1).describe('H(canonical_intent) || server_nonce'),
+  canonicalization: z.string().min(1).describe('versioned scheme id'),
+  evidence_hash: sha256Hex,
+  display_mechanism: z.enum(['none', 'spc', 'customer-ui-asserted']),
+});
 
 /**
  * `authorization.credential.presentation_binding` — the OpenID4VP path. The
  * verifier-generated `nonce` is the linchpin (freshness + audience). One of the
  * two intent-binding mechanisms the `principal` profile requires.
  */
-const PresentationBindingSchema = z
-  .object({
-    nonce: z.string().min(1).describe('verifier-generated — freshness + audience'),
-    aud: z.string().min(1).describe('verifier id'),
-    sd_hash: sha256Hex,
-    transaction_data_hashes: z.array(sha256Hex),
-  })
-  .strict();
+const PresentationBindingSchema = z.strictObject({
+  nonce: z.string().min(1).describe('verifier-generated — freshness + audience'),
+  aud: z.string().min(1).describe('verifier id'),
+  sd_hash: sha256Hex,
+  transaction_data_hashes: z.array(sha256Hex).max(COLLECTION_LIMITS.transaction_data_hashes),
+});
 
 /** `authorization.credential.status_check` — revocation/status lookup result. */
-const StatusCheckSchema = z
-  .object({
-    method: z.enum(['bitstring', 'token-status-list']),
-    result: z.string().min(1),
-    checked_at: rfc3339,
-  })
-  .strict();
+const StatusCheckSchema = z.strictObject({
+  method: z.enum(['bitstring', 'token-status-list']),
+  result: z.string().min(1),
+  checked_at: rfc3339,
+});
 
 /**
  * `authorization.credential` — the verification receipt for one externally
@@ -244,34 +241,30 @@ const StatusCheckSchema = z
  * the honesty boundary at the field level: AWP repeats an issuer's stated
  * assurance, it never asserts identity proofing.
  */
-const CredentialSchema = z
-  .object({
-    type: z.enum(CREDENTIAL_TYPES),
-    issuer: z.string().min(1).describe('iss / DID / IdP entity id'),
-    assertion_hash: sha256Hex.describe('sha256 of raw assertion; assertion stays in customer systems'),
-    challenge_binding: ChallengeBindingSchema.optional(),
-    presentation_binding: PresentationBindingSchema.optional(),
-    status_check: StatusCheckSchema.optional(),
-    trust_anchor: z.string().min(1).describe('trust list / jwks_uri / x5c ref + retrieval time'),
-    verified: z.boolean(),
-    assurance_echo: z
-      .string()
-      .optional()
-      .describe('e.g. "eIDAS-high" — ECHOED from issuer, never asserted by AWP'),
-    verifier_policy_version: z.string().min(1),
-  })
-  .strict();
+const CredentialSchema = z.strictObject({
+  type: z.enum(CREDENTIAL_TYPES),
+  issuer: z.string().min(1).describe('iss / DID / IdP entity id'),
+  assertion_hash: sha256Hex.describe('sha256 of raw assertion; assertion stays in customer systems'),
+  challenge_binding: ChallengeBindingSchema.optional(),
+  presentation_binding: PresentationBindingSchema.optional(),
+  status_check: StatusCheckSchema.optional(),
+  trust_anchor: z.string().min(1).describe('trust list / jwks_uri / x5c ref + retrieval time'),
+  verified: z.boolean(),
+  assurance_echo: z
+    .string()
+    .optional()
+    .describe('e.g. "eIDAS-high" — ECHOED from issuer, never asserted by AWP'),
+  verifier_policy_version: z.string().min(1),
+});
 
 /**
  * `authorization` block — who authorized the intent and what was verified about
  * their credential. `principal_ref` is pseudonymous, customer-resolvable only.
  */
-const AuthorizationSchema = z
-  .object({
-    principal_ref: z.string().min(1).describe('pseudonymous, customer-resolvable only'),
-    credential: CredentialSchema,
-  })
-  .strict();
+const AuthorizationSchema = z.strictObject({
+  principal_ref: z.string().min(1).describe('pseudonymous, customer-resolvable only'),
+  credential: CredentialSchema,
+});
 
 /**
  * `artifacts[].digest` — content addressed by hash, never by value.
@@ -282,35 +275,29 @@ const AuthorizationSchema = z
  * `key_ref`; destroying that key is GDPR erasure. The structural rule is
  * enforced by a refinement so the wrong combination cannot validate.
  */
-const ArtifactDigestSchema = z
-  .object({
-    alg: z.enum(DIGEST_ALGS),
-    value: sha256Hex,
-    key_ref: z.string().min(1).optional().describe('customer-held key id, required when hmac'),
-  })
-  .strict()
+const ArtifactDigestSchema = z.strictObject({
+  alg: z.enum(DIGEST_ALGS),
+  value: sha256Hex,
+  key_ref: z.string().min(1).optional().describe('customer-held key id, required when hmac'),
+})
   .refine((d) => d.alg !== 'hmac-sha256' || typeof d.key_ref === 'string', {
-    message: 'hmac-sha256 digest requires a key_ref',
+    error: 'hmac-sha256 digest requires a key_ref',
     path: ['key_ref'],
   });
 
 /** One attributed provenance claim on an artifact — pass-through, never warranted. */
-const OriginClaimSchema = z
-  .object({
-    claim: z.string().min(1),
-    asserted_by: z.string().min(1).describe('issuer'),
-    verified: z.boolean(),
-  })
-  .strict();
+const OriginClaimSchema = z.strictObject({
+  claim: z.string().min(1),
+  asserted_by: z.string().min(1).describe('issuer'),
+  verified: z.boolean(),
+});
 
 /** `artifacts[].provenance` — C2PA pass-through; AWP attributes, never warrants. */
-const ProvenanceSchema = z
-  .object({
-    c2pa_manifest_hash: sha256Hex.nullable(),
-    c2pa_validation: z.enum(['pass', 'fail', 'absent']),
-    origin_claims: z.array(OriginClaimSchema),
-  })
-  .strict();
+const ProvenanceSchema = z.strictObject({
+  c2pa_manifest_hash: sha256Hex.nullable(),
+  c2pa_validation: z.enum(['pass', 'fail', 'absent']),
+  origin_claims: z.array(OriginClaimSchema).max(COLLECTION_LIMITS.origin_claims),
+});
 
 /**
  * `artifacts[]` entry — one input or output, addressed by hash.
@@ -319,21 +306,19 @@ const ProvenanceSchema = z
  * the rule in prose) that makes AC4 enforceable at validation time: when true,
  * the digest MUST be `hmac-sha256`. It defaults to `false`.
  */
-const ArtifactSchema = z
-  .object({
-    role: z.enum(['input', 'output']),
-    digest: ArtifactDigestSchema,
-    media_type: z.string().min(1),
-    size: z.number().int().nonnegative(),
-    pii_bearing: z
-      .boolean()
-      .default(false)
-      .describe('when true, digest.alg MUST be hmac-sha256 (GDPR §7)'),
-    provenance: ProvenanceSchema.optional(),
-  })
-  .strict()
+const ArtifactSchema = z.strictObject({
+  role: z.enum(['input', 'output']),
+  digest: ArtifactDigestSchema,
+  media_type: z.string().min(1),
+  size: artifactSize,
+  pii_bearing: z
+    .boolean()
+    .default(false)
+    .describe('when true, digest.alg MUST be hmac-sha256 (GDPR §7)'),
+  provenance: ProvenanceSchema.optional(),
+})
   .refine((a) => !a.pii_bearing || a.digest.alg === 'hmac-sha256', {
-    message: 'PII-bearing artifact must use hmac-sha256 digest (plain sha256 forbidden)',
+    error: 'PII-bearing artifact must use hmac-sha256 digest (plain sha256 forbidden)',
     path: ['digest', 'alg'],
   });
 
@@ -341,33 +326,27 @@ const ArtifactSchema = z
  * `verifications[]` entry — the witness's OWN testimony about one thing it
  * checked. Each entry is TYPED by `claim_class` (the honesty boundary).
  */
-const VerificationSchema = z
-  .object({
-    check: z.string().min(1).describe('e.g. ap2.checkout_mandate.sd_jwt_signature'),
-    subject_hash: sha256Hex,
-    issuer: z.string().min(1).describe('whose material'),
-    method: z.string().min(1).describe('how keys were obtained'),
-    result: z.enum(['pass', 'fail', 'unverifiable']),
-    claim_class: z.enum(CLAIM_CLASSES),
-  })
-  .strict();
+const VerificationSchema = z.strictObject({
+  check: z.string().min(1).describe('e.g. ap2.checkout_mandate.sd_jwt_signature'),
+  subject_hash: sha256Hex,
+  issuer: z.string().min(1).describe('whose material'),
+  method: z.string().min(1).describe('how keys were obtained'),
+  result: z.enum(['pass', 'fail', 'unverifiable']),
+  claim_class: z.enum(CLAIM_CLASSES),
+});
 
 /** `chain` block — the kernel per-record hash chain, retained inside the record. */
-const ChainSchema = z
-  .object({
-    prev_record_hash: sha256Hex,
-  })
-  .strict();
+const ChainSchema = z.strictObject({
+  prev_record_hash: sha256Hex,
+});
 
 /** `erasure_events[]` entry — key destruction is itself witnessed (GDPR). */
-const ErasureEventSchema = z
-  .object({
-    artifact_ref: z.string().min(1),
-    key_ref: z.string().min(1),
-    destroyed_at: rfc3339,
-    requested_by_ref: z.string().min(1),
-  })
-  .strict();
+const ErasureEventSchema = z.strictObject({
+  artifact_ref: z.string().min(1),
+  key_ref: z.string().min(1),
+  destroyed_at: rfc3339,
+  requested_by_ref: z.string().min(1),
+});
 
 /**
  * The full WitnessRecord v0.1 predicate (AWP spec §4). Optional blocks are
@@ -375,18 +354,16 @@ const ErasureEventSchema = z
  * separately by `validateProfile` in `./profiles` (profiles are constraints,
  * not schemas). `deployment`, `intent`, and `chain` are always required.
  */
-export const WitnessRecordSchema = z
-  .object({
-    profile: z.enum(PROFILES),
-    deployment: DeploymentSchema,
-    intent: IntentSchema,
-    authorization: AuthorizationSchema.optional(),
-    artifacts: z.array(ArtifactSchema).optional(),
-    verifications: z.array(VerificationSchema).optional(),
-    chain: ChainSchema,
-    erasure_events: z.array(ErasureEventSchema).optional(),
-  })
-  .strict();
+export const WitnessRecordSchema = z.strictObject({
+  profile: z.enum(PROFILES),
+  deployment: DeploymentSchema,
+  intent: IntentSchema,
+  authorization: AuthorizationSchema.optional(),
+  artifacts: z.array(ArtifactSchema).max(COLLECTION_LIMITS.artifacts).optional(),
+  verifications: z.array(VerificationSchema).max(COLLECTION_LIMITS.verifications).optional(),
+  chain: ChainSchema,
+  erasure_events: z.array(ErasureEventSchema).max(COLLECTION_LIMITS.erasure_events).optional(),
+});
 
 // ---------------------------------------------------------------------------
 // Inferred types — the public TypeScript surface.

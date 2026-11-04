@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-11-04
+
+- Security: pin Zod 4.6.7 (patched for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) and bound all five record arrays before element validation. Bound DSSE signatures, receipt anchors and wire inclusion siblings before iteration. Limits and rationale are in `SECURITY.md` and exported as `COLLECTION_LIMITS`.
+- Preserve AWP 0.2.1's timestamp grammar explicitly, including minute precision and basic numeric offsets. Historical signed payloads are verified without timestamp normalization; existing fixture bytes are unchanged.
+- Require artifact sizes to be safe non-negative integers, with the stable reason `artifact size must be a safe non-negative integer`. Previously accepted unsafe sizes now fail validation.
+- Move public schema declarations to Zod 4 and use its supported strict-object/error APIs. JSON Schema mirrors collection limits, numeric bounds and historical timestamp grammar.
+- Semver: the 0.3 minor bump marks the public Zod type migration and new validation ceilings in this pre-1.0 package. The `/v1` signature framing, canonicalization, namespace, claim classes and profile rules remain compatible for valid records within the documented budgets.
+
 ## 0.2.1 — 2026-07-31
 
 - **samples/receipts/** full offline-verifiable bundles for **pay · doc · principal · composite** (`npx awp verify samples/receipts/<profile>.json`)

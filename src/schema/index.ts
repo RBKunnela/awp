@@ -9,6 +9,8 @@
  * Used by: the package root `src/index.ts` and all downstream consumers.
  */
 
+export { COLLECTION_LIMITS } from './limits.js';
+
 export {
   // Constants / namespaces
   STATEMENT_TYPE,

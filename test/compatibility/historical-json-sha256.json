@@ -1,0 +1,106 @@
+[
+  {
+    "path": "test/schema/vectors/valid-principal.json",
+    "sha256": "e9a64f1ab31f1f554e051718c6337685df17a8f65cf372f7f732629d2d950f3a"
+  },
+  {
+    "path": "test/schema/vectors/valid-pay.json",
+    "sha256": "17a257b59a9bf0374fe7eb41a478f816598b7ff1023f72e043c24e5b20d70581"
+  },
+  {
+    "path": "test/schema/vectors/valid-composite.json",
+    "sha256": "44a791feb0da7b298c6504320f91611ff11bfbcadaf19640817a899bfba6bdb8"
+  },
+  {
+    "path": "test/schema/vectors/valid-doc.json",
+    "sha256": "cac542c03cc98e943d99b3caebf5e096b763ac2ec39376a7d8e27bf2b8daa8ef"
+  },
+  {
+    "path": "test/log/vectors/consistency-append-only.json",
+    "sha256": "62a88eaaefbe32f52bc2da40de7f645d20e85b6c5c802c405292581ccf29f801"
+  },
+  {
+    "path": "test/log/vectors/consistency-rewrite-detected.json",
+    "sha256": "060dc0f4f3b6a940815c5fa52e703bc0c9cdf8a052b13a247f8c2dc4e2008d4f"
+  },
+  {
+    "path": "test/log/vectors/merkle-rule-divergence.json",
+    "sha256": "dc876f3d8a8d09b313fd13fb567ba010420e60cc60428823552390292f664264"
+  },
+  {
+    "path": "test/log/vectors/checkpoint-signed-note.json",
+    "sha256": "8143571b20b376837b5b7695a61fdecc558a218dfa1cf74e9581d6128401987e"
+  },
+  {
+    "path": "test/log/vectors/inclusion-known-answer.json",
+    "sha256": "d421f1b6c5aab848347ea996e32313295a13e168a749b8bf8723e7968eaccf07"
+  },
+  {
+    "path": "test/envelope/vectors/pae-known-answer.json",
+    "sha256": "72d67f6b5ea96e1bf7530d3ae3a6fa0e338ab34cb1748cd8344eb92c4cbebec1"
+  },
+  {
+    "path": "test/envelope/vectors/wrong-key.json",
+    "sha256": "de08c658fb3ccacb4b42dd618bd76e584d34b87bf8e706b1c76e6d18ab780078"
+  },
+  {
+    "path": "test/envelope/vectors/signed-envelope.json",
+    "sha256": "40387add36703374db1b5c40d26d83c0ade27b6acfc6c3f848cf871a95c0c69f"
+  },
+  {
+    "path": "test/envelope/vectors/tampered-envelope.json",
+    "sha256": "5bac09b2c205598570792432fced5e9c9c141ef112e70aeba87eb117192deb60"
+  },
+  {
+    "path": "test/verify/fixtures/full-receipt-tampered.json",
+    "sha256": "0441f2a83b9bda197cba959001b1c0a4891e07d963073afd8ea451d65ee8b8b8"
+  },
+  {
+    "path": "test/verify/fixtures/valid-receipt.json",
+    "sha256": "a6bb00705247d610f4d5c18da177fc7f47be4447c5c9db87473406606f706a39"
+  },
+  {
+    "path": "test/verify/fixtures/full-receipt.json",
+    "sha256": "39f0ebf75ddf5442a4f5a2e9d0a54f1de3061fe7169a3d7904fed5c5446c1d02"
+  },
+  {
+    "path": "test/verify/fixtures/tampered-receipt.json",
+    "sha256": "f91157dea3d682928d5bd29c9d024302fce9121e5245fd2c47903d26bc5a5174"
+  },
+  {
+    "path": "samples/receipt.json",
+    "sha256": "a9f404e5a7562bd4a0bcac1e126b6b34f1a99fb7fbb419034423a757295e6cdd"
+  },
+  {
+    "path": "samples/profiles/composite.json",
+    "sha256": "44a791feb0da7b298c6504320f91611ff11bfbcadaf19640817a899bfba6bdb8"
+  },
+  {
+    "path": "samples/profiles/principal.json",
+    "sha256": "e9a64f1ab31f1f554e051718c6337685df17a8f65cf372f7f732629d2d950f3a"
+  },
+  {
+    "path": "samples/profiles/pay.json",
+    "sha256": "17a257b59a9bf0374fe7eb41a478f816598b7ff1023f72e043c24e5b20d70581"
+  },
+  {
+    "path": "samples/profiles/doc.json",
+    "sha256": "cac542c03cc98e943d99b3caebf5e096b763ac2ec39376a7d8e27bf2b8daa8ef"
+  },
+  {
+    "path": "samples/receipts/composite.json",
+    "sha256": "3c8051795598bd42db62b582e26f07d39503c2606fcb571f33d4d17bde2490ad"
+  },
+  {
+    "path": "samples/receipts/principal.json",
+    "sha256": "48816690206cb88d37c969ae25e26736764eca2e94410db4f77894a11639c398"
+  },
+  {
+    "path": "samples/receipts/pay.json",
+    "sha256": "41ec94500ab877e1c77480188ffa1b3decc0230c10562384055ab8d6b78581e9"
+  },
+  {
+    "path": "samples/receipts/doc.json",
+    "sha256": "550c9d433c159e03345332083f60a03a9108f9b31bc6f1b5a280de408f95c8ca"
+  }
+]

@@ -68,6 +68,7 @@ import {
   type InclusionProof,
 } from '../log/index.js';
 import type { FullReceipt, WireInclusionProof } from '../ops/index.js';
+import { COLLECTION_LIMITS } from '../schema/limits.js';
 
 /** Lowercase 64-char hex SHA-256 — the only digest form AWP uses. */
 const SHA256_HEX = /^[a-f0-9]{64}$/;
@@ -334,6 +335,9 @@ function parseWireInclusion(
   if (!Array.isArray(wire.siblings)) {
     return { ok: false, reason: 'inclusion.siblings must be an array' };
   }
+  if (wire.siblings.length > COLLECTION_LIMITS.inclusion_siblings) {
+    return { ok: false, reason: `inclusion.siblings must contain at most ${COLLECTION_LIMITS.inclusion_siblings} entries` };
+  }
   const siblings = [];
   for (const s of wire.siblings) {
     if (s === null || typeof s !== 'object' || !SHA256_HEX.test(s.hash)) {
@@ -555,6 +559,12 @@ export function checkAnchor(
   trustAnchor?: Rfc3161TrustAnchor,
 ): CheckResult {
   const anchors = receipt.anchors ?? [];
+  if (!Array.isArray(anchors)) {
+    return { name: 'anchor', ok: false, reason: 'anchors must be an array' };
+  }
+  if (anchors.length > COLLECTION_LIMITS.anchors) {
+    return { name: 'anchor', ok: false, reason: `anchors must contain at most ${COLLECTION_LIMITS.anchors} entries` };
+  }
   if (anchors.length === 0) {
     return {
       name: 'anchor',

@@ -17,16 +17,19 @@
     "authorization": { "$ref": "#/$defs/authorization" },
     "artifacts": {
       "type": "array",
-      "items": { "$ref": "#/$defs/artifact" }
+      "items": { "$ref": "#/$defs/artifact" },
+      "maxItems": 128
     },
     "verifications": {
       "type": "array",
-      "items": { "$ref": "#/$defs/verification" }
+      "items": { "$ref": "#/$defs/verification" },
+      "maxItems": 128
     },
     "chain": { "$ref": "#/$defs/chain" },
     "erasure_events": {
       "type": "array",
-      "items": { "$ref": "#/$defs/erasureEvent" }
+      "items": { "$ref": "#/$defs/erasureEvent" },
+      "maxItems": 128
     }
   },
   "$defs": {
@@ -37,8 +40,8 @@
     },
     "rfc3339": {
       "type": "string",
-      "format": "date-time",
-      "description": "RFC 3339 timestamp."
+      "pattern": "^((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})$",
+      "description": "AWP 0.2.1 timestamp grammar: calendar-valid date, HH:mm with optional seconds/fraction, Z or signed HHmm / HH:mm. Offset digits retain historical permissiveness; no normalization. See SECURITY.md."
     },
     "software": {
       "type": "object",
@@ -112,7 +115,7 @@
         "nonce": { "type": "string", "minLength": 1 },
         "aud": { "type": "string", "minLength": 1 },
         "sd_hash": { "$ref": "#/$defs/sha256Hex" },
-        "transaction_data_hashes": { "type": "array", "items": { "$ref": "#/$defs/sha256Hex" } }
+        "transaction_data_hashes": { "type": "array", "items": { "$ref": "#/$defs/sha256Hex" }, "maxItems": 64 }
       }
     },
     "statusCheck": {
@@ -192,7 +195,7 @@
           "oneOf": [{ "$ref": "#/$defs/sha256Hex" }, { "type": "null" }]
         },
         "c2pa_validation": { "type": "string", "enum": ["pass", "fail", "absent"] },
-        "origin_claims": { "type": "array", "items": { "$ref": "#/$defs/originClaim" } }
+        "origin_claims": { "type": "array", "items": { "$ref": "#/$defs/originClaim" }, "maxItems": 32 }
       }
     },
     "artifact": {
@@ -203,7 +206,7 @@
         "role": { "type": "string", "enum": ["input", "output"] },
         "digest": { "$ref": "#/$defs/artifactDigest" },
         "media_type": { "type": "string", "minLength": 1 },
-        "size": { "type": "integer", "minimum": 0 },
+        "size": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "pii_bearing": {
           "type": "boolean",
           "default": false,
