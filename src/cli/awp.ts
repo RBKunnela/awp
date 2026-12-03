@@ -69,6 +69,12 @@ interface ParsedArgs {
   logPubkeys: string[];
   /** Every `--require-alg` value, unvalidated (runVerify rejects unknown ones). */
   requireAlgs: string[];
+  /**
+   * Usage errors found while parsing — e.g. a value flag with no operand.
+   * runVerify exits 2 on any: a dropped `--require-alg` or `--pubkey` would
+   * silently weaken the verification the caller asked for.
+   */
+  errors: string[];
   logOrigin?: string;
   requireConfirmedAnchor: boolean;
   allowEmbeddedKey: boolean;
@@ -152,6 +158,7 @@ export function parseArgs(args: string[]): ParsedArgs {
     pubkeys: [],
     logPubkeys: [],
     requireAlgs: [],
+    errors: [],
     json: false,
     help: false,
     tsaQualified: false,
@@ -167,9 +174,15 @@ export function parseArgs(args: string[]): ParsedArgs {
     else if (a === '--require-confirmed-anchor') parsed.requireConfirmedAnchor = true;
     else if (a === '--allow-embedded-key') parsed.allowEmbeddedKey = true;
     else if (valueFlags.has(a ?? '')) {
-      const v = args[(i += 1)];
-      // HARDENING (B5): a value flag must not silently swallow a following flag.
-      if (v !== undefined && !v.startsWith('--')) {
+      const v = args[i + 1];
+      // HARDENING (B5): a value flag must not silently swallow a following flag,
+      // and a missing operand is a usage error, never a silently-dropped option.
+      // A value is a flag only if it looks like one (`--x…`, `-h`): an inline
+      // PEM ("-----BEGIN PUBLIC KEY-----…") is a value.
+      if (v === undefined || /^--[A-Za-z]/.test(v) || v === '-h') {
+        parsed.errors.push(`${a} needs a value`);
+      } else {
+        i += 1;
         if (a === '--pubkey') {
           parsed.pubkeys.push(v);
           parsed.pubkey ??= v;
@@ -320,6 +333,11 @@ export function runVerify(args: string[], io: CliIo = defaultIo): number {
   if (parsed.help) {
     io.out(USAGE);
     return 0;
+  }
+  if (parsed.errors.length > 0) {
+    io.err(`error: ${parsed.errors.join('; ')}\n`);
+    io.err(USAGE);
+    return 2;
   }
   if (parsed.file === undefined) {
     io.err('error: missing input file\n');

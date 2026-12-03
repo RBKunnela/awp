@@ -206,8 +206,10 @@ export function resolvePublicKeyInput(key: PublicKeyInput): ResolvedPublicKey {
     const rawAlg = algForRawPublicKey(key);
     der = rawAlg !== undefined ? rawToSpki(rawAlg, key) : Buffer.from(key);
   } else if (typeof key === 'string') {
-    if (key.includes('-----BEGIN PUBLIC KEY-----')) {
-      der = Buffer.from(key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''), 'base64');
+    const pem = /-----BEGIN PUBLIC KEY-----([\s\S]*?)-----END PUBLIC KEY-----/.exec(key);
+    if (pem !== null) {
+      // Only the block's body: PEM allows explanatory text around it (RFC 7468).
+      der = Buffer.from(pem[1]!.replace(/\s+/g, ''), 'base64');
     } else {
       // Any other form createPublicKey accepts (e.g. a private-key PEM).
       given = createPublicKey(key);

@@ -112,6 +112,13 @@ describe.skipIf(!PQ)('verify() — hybrid sample with native ML-DSA', () => {
     expect(check(r, 'checkpoint').reason).toMatch(/key-id.*ML-DSA-87 key/);
   });
 
+  it('only the ML-DSA log key pinned → checkpoint FAILS (the block names the Ed25519 log key)', () => {
+    const r = verify(receipt(), { ...allKeys(), pinnedLogKey: read(LOG_PQ) });
+    expect(r.ok).toBe(false);
+    expect(check(r, 'signature').ok).toBe(true);
+    expect(check(r, 'checkpoint').reason).toMatch(/does not match the pinned log key/);
+  });
+
   it('ML-DSA envelope key pinned but no ML-DSA LOG key → requireAlgs fails the checkpoint', () => {
     const r = verify(receipt(), { ...allKeys(), pinnedLogKey: logEdRaw() });
     expect(r.ok).toBe(false);
@@ -132,6 +139,29 @@ describe('awp verify CLI — repeatable keys and --require-alg', () => {
     expect(p.logPubkey).toBe('c');
     expect(p.logPubkeys).toEqual(['c', 'd']);
     expect(p.requireAlgs).toEqual(['ml-dsa-87', 'ed25519']);
+  });
+
+  it.each([
+    [['--require-alg'], /--require-alg needs a value/],
+    [['--pubkey', ISSUER_ED, '--pubkey'], /--pubkey needs a value/],
+    [['--pubkey', ISSUER_ED, '--log-pubkey'], /--log-pubkey needs a value/],
+    [['--pubkey', ISSUER_ED, '--require-alg', '--json'], /--require-alg needs a value/],
+  ])('a value flag with no operand is a usage error (exit 2), not a dropped option: %j', (extra, msg) => {
+    const io = capturingIo();
+    expect(run(['verify', RECEIPT, ...(extra as string[])], io)).toBe(2);
+    expect(io.stderr.join('\n')).toMatch(msg as RegExp);
+  });
+
+  it('parseArgs records the error and still sees the flag that followed', () => {
+    const p = parseArgs(['r.json', '--require-alg', '--json']);
+    expect(p.errors).toEqual(['--require-alg needs a value']);
+    expect(p.requireAlgs).toEqual([]);
+    expect(p.json).toBe(true);
+  });
+
+  it('accepts an inline PEM as a --pubkey value (it starts with dashes but is not a flag)', () => {
+    const io = capturingIo();
+    expect(run(['verify', RECEIPT, '--pubkey', read(ISSUER_ED), '--log-pubkey', LOG_ED], io)).toBe(0);
   });
 
   it('usage documents the post-quantum flags', () => {

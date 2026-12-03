@@ -19,6 +19,7 @@ import {
   keyId,
   noteSignatureType,
   signNote,
+  addSignature,
   splitNote,
   verifyNote,
   createTestNoteSigner,
@@ -74,6 +75,18 @@ describe('signature type + key ID (every runtime)', () => {
     const bloated = body() + '\n' + line.repeat(MAX_NOTE_SIGNATURES + 1);
     const r = splitNote(bloated);
     expect(r.ok).toBe(false);
+  });
+
+  it('producers respect MAX_NOTE_SIGNATURES: signNote and addSignature', () => {
+    const { signer, verifier } = createTestNoteSigner(ORIGIN);
+    const max = Array.from({ length: MAX_NOTE_SIGNATURES }, () => signer);
+    const full = signNote(body(), max);
+    expect(verifyNote(full, verifier).ok).toBe(true);
+    expect(() => signNote(body(), [...max, signer])).toThrow(/at most 100 signers/);
+    expect(() => addSignature(full, signer)).toThrow(/already has 100 signature lines/);
+    const almost = signNote(body(), max.slice(1));
+    const split = splitNote(addSignature(almost, signer));
+    expect(split.ok && split.signatures.length).toBe(MAX_NOTE_SIGNATURES);
   });
 
   it('signNote with several Ed25519 signers emits one line each; all must verify', () => {

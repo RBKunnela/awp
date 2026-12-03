@@ -89,6 +89,13 @@ describe('resolvePublicKeyInput — Ed25519 (every runtime)', () => {
     expect(() => resolvePublicKeyInput(make())).toThrow(/unsupported key type/);
   });
 
+  it('decodes only the PUBLIC KEY block of a PEM with text around it (RFC 7468)', () => {
+    const pem = publicKey.export({ format: 'pem', type: 'spki' }) as string;
+    const r = resolvePublicKeyInput(`AAAA\nissuer key, rotated 2026\n${pem}trailing note\n`);
+    expect(r.alg).toBe('ed25519');
+    expect(Buffer.from(r.raw).equals(Buffer.from(raw))).toBe(true);
+  });
+
   it('accepts a private-key PEM string (derives the public key), as before', () => {
     const { privateKey, publicKey: pub } = generateKeyPairSync('ed25519');
     const r = resolvePublicKeyInput(privateKey.export({ format: 'pem', type: 'pkcs8' }) as string);

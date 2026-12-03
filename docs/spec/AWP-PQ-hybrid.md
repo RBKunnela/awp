@@ -123,8 +123,13 @@ verifier, like the Ed25519 key already is (pin-or-fail).
 |---|---|---|---|
 | Ed25519 keys only | PASS | PASS | classical only (forgeable once Ed25519 falls) |
 | Ed25519 + ML-DSA keys | PASS | **FAIL** | hybrid: an attacker must break both |
-| ML-DSA keys only | PASS | **FAIL** | post-quantum only |
+| ML-DSA keys only | envelope: PASS; with a checkpoint: **FAIL** unless the Ed25519 log key is also pinned (see below) | **FAIL** | post-quantum only (envelope) |
 | any, plus `--require-alg ml-dsa-87` with no ML-DSA key | **FAIL** | **FAIL** | refuses classical-only assurance |
+
+The receipt's `checkpoint` block names the log's Ed25519 key (`publicKeyB64`), and
+pin-or-fail requires that key to be among the pinned log keys. A receipt with a
+checkpoint is therefore verified with the Ed25519 **and** ML-DSA log keys pinned;
+pinning only the ML-DSA log key fails the `checkpoint` check.
 
 `--require-alg ml-dsa-87` (library: `requireAlgs: ['ml-dsa-87']`) applies to the
 envelope **and**, when the receipt has one, to the checkpoint: a forged checkpoint

@@ -309,6 +309,9 @@ export function signNote(noteText: string, signer: NoteSigner | readonly NoteSig
   if (signers.length === 0) {
     throw new Error('signNote needs at least one signer');
   }
+  if (signers.length > MAX_NOTE_SIGNATURES) {
+    throw new Error(`signNote accepts at most ${MAX_NOTE_SIGNATURES} signers (got ${signers.length})`);
+  }
   const lines = signers.map((s) => signatureLine(noteText, s) + '\n');
   return noteText + '\n' + lines.join('');
 }
@@ -328,6 +331,9 @@ export function signNote(noteText: string, signer: NoteSigner | readonly NoteSig
 export function addSignature(note: string, signer: NoteSigner): string {
   const split = splitNote(note);
   if (!split.ok) throw new Error(`cannot add signature: ${split.reason}`);
+  if (split.signatures.length >= MAX_NOTE_SIGNATURES) {
+    throw new Error(`cannot add signature: note already has ${MAX_NOTE_SIGNATURES} signature lines (the maximum)`);
+  }
   const sigLine = signatureLine(split.text, signer);
   return note.endsWith('\n') ? note + sigLine + '\n' : note + '\n' + sigLine + '\n';
 }
