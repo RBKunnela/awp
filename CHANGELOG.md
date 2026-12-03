@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+**Post-quantum hybrid signatures (Ed25519 + ML-DSA-87).** Additive and
+wire-compatible; see `docs/spec/AWP-PQ-hybrid.md`.
+
+- New `crypto` module (`agent-witness-protocol/crypto`): algorithm registry for
+  Ed25519 and ML-DSA-44/65/87 (NIST FIPS 204), key resolution from raw / DER /
+  PEM / KeyObject, `mlDsaSupported()`. ML-DSA uses native `node:crypto`
+  (Node.js ≥ 24.7 / OpenSSL ≥ 3.5); no new dependency.
+- `signEnvelope(record, signers[])` signs the same PAE with several keys.
+  `verifyEnvelope(env, keys[], { requireAlgs })` requires EVERY pinned key to
+  verify; stripping the ML-DSA signature fails for a verifier that pinned it.
+- Checkpoints: `signNote` / `checkpoint()` accept several signers; ML-DSA lines
+  use C2SP signature type `0xFF` + the AWP type id
+  `https://awp.paybotfin.com/signed-note/v1/ml-dsa-87`. `verifyNote` accepts
+  several verifiers (all must verify). Ed25519-only verifiers ignore the ML-DSA
+  line, per C2SP.
+- `verify()`: `publicKey` and `pinnedLogKey` accept arrays; new `requireAlgs`
+  policy (applies to envelope and checkpoint).
+- CLI: `--pubkey` and `--log-pubkey` are repeatable; new `--require-alg <alg>`.
+- On a runtime without ML-DSA, an ML-DSA key FAILS verification with the
+  requirement named — never a silent pass.
+- Hardening: verification and `signerFromPrivateKey` now reject key types other
+  than Ed25519 / ML-DSA (RSA, ECDSA, Ed448 keys were previously passed through
+  to `crypto.verify`); envelopes are capped at 16 signatures and notes at 100
+  signature lines.
+- Sample: `samples/pq-hybrid/` (test keys only). CI also runs on Node.js 24.
+
 ## 0.3.0 — 2026-10-01
 
 **SECURITY — pin-or-fail trust model (breaking).** Verification no longer

@@ -34,6 +34,7 @@
  */
 
 export * from './schema/index.js';
+export * from './crypto/index.js';
 export * from './envelope/index.js';
 export * from './anchor/index.js';
 export * from './log/index.js';

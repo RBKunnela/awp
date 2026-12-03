@@ -17,8 +17,11 @@
  * Usage:
  * ```
  *   awp verify <receipt-or-envelope.json> --pubkey <key.pem|key.b64|inline>
+ *              [--pubkey <second key> …] [--require-alg ml-dsa-87]
  *              [--prev <prev_record_hash>] [--json]
  * ```
+ * `--pubkey` and `--log-pubkey` may be repeated: every key given must verify
+ * (hybrid Ed25519 + ML-DSA receipts pin both).
  * When `--pubkey` is omitted, the command looks for a `public_key_pem` or
  * `public_key_raw_base64` field inside the receipt/envelope file (the shape the
  * AW-2 vectors and the AW-3 fixtures use) so the 10-minute walkthrough is a
@@ -31,6 +34,7 @@ import { readFileSync } from 'node:fs';
 import { verify, type VerifyReport } from '../verify/index.js';
 import type { PublicKeyInput } from '../envelope/index.js';
 import type { Rfc3161TrustAnchor } from '../anchor/index.js';
+import { ML_DSA_RUNTIME_REQUIREMENT, SIGNATURE_ALGS, isSignatureAlg, type SignatureAlg } from '../crypto/keys.js';
 
 /** Injectable IO so tests capture output without touching real stdio. */
 export interface CliIo {
@@ -52,11 +56,19 @@ export const defaultIo: CliIo = {
 /** Parsed `awp verify` arguments. */
 interface ParsedArgs {
   file?: string;
+  /** The first `--pubkey` value (kept for callers that read one key). */
   pubkey?: string;
+  /** Every `--pubkey` value, in order. */
+  pubkeys: string[];
   prev?: string;
   tsaPubkey?: string;
   tsaQualified: boolean;
+  /** The first `--log-pubkey` value. */
   logPubkey?: string;
+  /** Every `--log-pubkey` value, in order. */
+  logPubkeys: string[];
+  /** Every `--require-alg` value, unvalidated (runVerify rejects unknown ones). */
+  requireAlgs: string[];
   logOrigin?: string;
   requireConfirmedAnchor: boolean;
   allowEmbeddedKey: boolean;
@@ -71,18 +83,27 @@ USAGE:
   awp verify <receipt-or-envelope.json> [options]
 
 OPTIONS:
-  --pubkey <value>   Ed25519 public key: a PEM string, a 32-byte raw key in
-                     base64, or a path to a file containing either. REQUIRED
-                     unless --allow-embedded-key is passed (an embedded
-                     "public_key_pem"/"public_key_raw_base64" in the file being
-                     verified is attacker-controlled and off by default).
+  --pubkey <value>   Issuer public key — Ed25519 or ML-DSA-44/65/87: a PEM
+                     string, a raw key in base64, or a path to a file containing
+                     either. REPEATABLE: give it once per key; EVERY key given
+                     must verify a signature (pin the Ed25519 AND the ML-DSA key
+                     of a hybrid issuer). REQUIRED unless --allow-embedded-key
+                     is passed (an embedded "public_key_pem"/
+                     "public_key_raw_base64" in the file being verified is
+                     attacker-controlled and off by default).
+  --require-alg <a>  Fail unless a key of algorithm <a> is pinned and verified
+                     (for the envelope, and for the checkpoint when present).
+                     One of: ${SIGNATURE_ALGS.join(', ')}. REPEATABLE.
+                     Use --require-alg ml-dsa-87 to refuse classical-only
+                     (quantum-vulnerable) assurance.
   --allow-embedded-key
                      Explicitly accept a public key embedded in the input file
                      (demo/walkthrough convenience — NOT a trust decision).
-  --log-pubkey <v>   The transparency-log Ed25519 public key (PEM/base64/path).
+  --log-pubkey <v>   The transparency-log public key (PEM/base64/path).
                      REQUIRED whenever the receipt carries a checkpoint block:
                      the checkpoint must verify against THIS operator-pinned
-                     key, never a key the receipt supplies.
+                     key, never a key the receipt supplies. REPEATABLE: every
+                     log key given must verify its signature line.
   --log-origin <s>   Expected log origin string (C2SP checkpoint line 1).
                      When set, a checkpoint from any other origin fails.
   --require-confirmed-anchor
@@ -100,6 +121,12 @@ OPTIONS:
                      qualified time weight.
   --json             Emit the report as JSON instead of the human table.
   -h, --help         Show this help.
+
+POST-QUANTUM:
+  ${ML_DSA_RUNTIME_REQUIREMENT}. On an older runtime an
+  ML-DSA key FAILS verification (with the reason named); it is never silently
+  skipped. Pinning only the Ed25519 key of a hybrid issuer still PASSES, but
+  with classical (quantum-vulnerable) assurance only.
 
 EXIT CODES:
   0   PASS — every applicable check passed.
@@ -122,13 +149,16 @@ WHAT IT PROVES:
  */
 export function parseArgs(args: string[]): ParsedArgs {
   const parsed: ParsedArgs = {
+    pubkeys: [],
+    logPubkeys: [],
+    requireAlgs: [],
     json: false,
     help: false,
     tsaQualified: false,
     requireConfirmedAnchor: false,
     allowEmbeddedKey: false,
   };
-  const valueFlags = new Set(['--pubkey', '--prev', '--tsa-pubkey', '--log-pubkey', '--log-origin']);
+  const valueFlags = new Set(['--pubkey', '--prev', '--tsa-pubkey', '--log-pubkey', '--log-origin', '--require-alg']);
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === '--json') parsed.json = true;
@@ -140,11 +170,16 @@ export function parseArgs(args: string[]): ParsedArgs {
       const v = args[(i += 1)];
       // HARDENING (B5): a value flag must not silently swallow a following flag.
       if (v !== undefined && !v.startsWith('--')) {
-        if (a === '--pubkey') parsed.pubkey = v;
-        else if (a === '--prev') parsed.prev = v;
+        if (a === '--pubkey') {
+          parsed.pubkeys.push(v);
+          parsed.pubkey ??= v;
+        } else if (a === '--prev') parsed.prev = v;
         else if (a === '--tsa-pubkey') parsed.tsaPubkey = v;
-        else if (a === '--log-pubkey') parsed.logPubkey = v;
-        else if (a === '--log-origin') parsed.logOrigin = v;
+        else if (a === '--log-pubkey') {
+          parsed.logPubkeys.push(v);
+          parsed.logPubkey ??= v;
+        } else if (a === '--log-origin') parsed.logOrigin = v;
+        else if (a === '--require-alg') parsed.requireAlgs.push(v);
       }
     } else if (a !== undefined && !a.startsWith('-') && parsed.file === undefined) parsed.file = a;
   }
@@ -245,11 +280,12 @@ export function resolveLogPublicKey(
   return inlineKeyToInput(value);
 }
 
-/** Coerce an inline key string to a PublicKeyInput (PEM passthrough or b64→raw). */
+/** Coerce an inline key string to a PublicKeyInput (PEM passthrough or b64→bytes). */
 function inlineKeyToInput(value: string): PublicKeyInput {
   const trimmed = value.trim();
   if (trimmed.includes('BEGIN PUBLIC KEY')) return trimmed;
-  // Assume base64 of a 32-byte raw Ed25519 key.
+  // Base64 of a raw key (Ed25519 32 B or ML-DSA, inferred from the length) or of
+  // DER SPKI bytes — the verifier's key resolver tells them apart.
   return new Uint8Array(Buffer.from(trimmed, 'base64'));
 }
 
@@ -318,7 +354,19 @@ export function runVerify(args: string[], io: CliIo = defaultIo): number {
     return 2;
   }
 
-  const publicKey = resolvePublicKey(parsed.pubkey, json, io, parsed.allowEmbeddedKey);
+  const unknownAlgs = parsed.requireAlgs.filter((a) => !isSignatureAlg(a));
+  if (unknownAlgs.length > 0) {
+    io.err(
+      `error: unknown --require-alg ${unknownAlgs.map((a) => JSON.stringify(a)).join(', ')}; expected one of ${SIGNATURE_ALGS.join(', ')}`,
+    );
+    return 2;
+  }
+  const requireAlgs = parsed.requireAlgs as SignatureAlg[];
+
+  const publicKey: PublicKeyInput | PublicKeyInput[] | undefined =
+    parsed.pubkeys.length > 1
+      ? parsed.pubkeys.map((k) => resolvePublicKey(k, json, io, parsed.allowEmbeddedKey) as PublicKeyInput)
+      : resolvePublicKey(parsed.pubkey, json, io, parsed.allowEmbeddedKey);
   if (publicKey === undefined) {
     io.err(
       parsed.allowEmbeddedKey
@@ -329,9 +377,13 @@ export function runVerify(args: string[], io: CliIo = defaultIo): number {
   }
 
   const trustAnchor = resolveTrustAnchor(parsed.tsaPubkey, parsed.tsaQualified, io);
-  const pinnedLogKey = resolveLogPublicKey(parsed.logPubkey, io);
+  const pinnedLogKey: PublicKeyInput | PublicKeyInput[] | undefined =
+    parsed.logPubkeys.length > 1
+      ? parsed.logPubkeys.map((k) => resolveLogPublicKey(k, io) as PublicKeyInput)
+      : resolveLogPublicKey(parsed.logPubkey, io);
   const report = verify(json, {
     publicKey,
+    ...(requireAlgs.length > 0 ? { requireAlgs } : {}),
     ...(parsed.prev !== undefined ? { expectedPrevRecordHash: parsed.prev } : {}),
     ...(trustAnchor !== undefined ? { rfc3161TrustAnchor: trustAnchor } : {}),
     ...(pinnedLogKey !== undefined ? { pinnedLogKey } : {}),

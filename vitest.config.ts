@@ -2,7 +2,8 @@
  * Vitest configuration for the Agent Witness Protocol (AWP) open package.
  *
  * Coverage is collected with the v8 provider and gated at 80% on the shipped
- * source — the AW-1 schema, the AW-2 envelope, the AW-3 verifier (+ CLI), the
+ * source — the AW-1 schema, the signature-algorithm registry (Ed25519 +
+ * ML-DSA), the AW-2 envelope, the AW-3 verifier (+ CLI), the
  * AW-4 transparency log (RFC 9162 Merkle + C2SP checkpoint), the AW-5 external
  * anchors (OTS verify + submit/upgrade, and the RFC 3161 verify slot), and the
  * AW-6 producer ops (proof / checkpoint) — to satisfy the Quality Foundation floor.
@@ -20,6 +21,7 @@ export default defineConfig({
       reporter: ['text', 'json-summary', 'html'],
       include: [
         'src/schema/**/*.ts',
+        'src/crypto/**/*.ts',
         'src/envelope/**/*.ts',
         'src/verify/**/*.ts',
         'src/anchor/**/*.ts',
@@ -29,6 +31,7 @@ export default defineConfig({
       ],
       exclude: [
         'src/schema/index.ts',
+        'src/crypto/index.ts',
         'src/envelope/index.ts',
         'src/verify/index.ts',
         'src/anchor/index.ts',

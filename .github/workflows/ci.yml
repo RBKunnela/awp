@@ -10,6 +10,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20: the floor CI has always used (ML-DSA tests skip; fail-closed paths run).
+        # 24: native ML-DSA (Node >= 24.7 / OpenSSL >= 3.5) — post-quantum tests run.
+        node-version: ["20", "24"]
 
     steps:
       - name: Checkout
@@ -18,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - name: Install

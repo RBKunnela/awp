@@ -11,9 +11,10 @@
  * new crypto and NO new wire format:
  *  - the Merkle root comes from the {@link LogStore} (AW-4 RFC 9162);
  *  - the body is built by AW-4 {@link encodeCheckpoint} (C2SP `tlog-checkpoint`);
- *  - the signature is produced by AW-4 {@link signNote} via a caller-supplied
- *    {@link NoteSigner} closure (the log holds its own Ed25519 key; this OPEN
- *    package never generates or holds a production key).
+ *  - the signature(s) are produced by AW-4 {@link signNote} via caller-supplied
+ *    {@link NoteSigner} closures (the log holds its own keys — Ed25519, and for
+ *    a hybrid post-quantum log also ML-DSA-87; this OPEN package never
+ *    generates or holds a production key).
  *
  * Key custody: the signer is injected. For tests and the committed sample,
  * `createTestNoteSigner` (AW-4) mints an in-process key; a real deployment passes
@@ -66,7 +67,8 @@ export interface CheckpointResult {
  * the committed facts.
  *
  * @param log - The append-only {@link ReferenceLog} to checkpoint.
- * @param signer - The log's note signer (injected key custody).
+ * @param signer - The log's note signer, or several for a hybrid checkpoint
+ *   (e.g. `[ed25519Signer, mlDsa87Signer]`; injected key custody).
  * @param extensions - Optional opaque C2SP extension lines (e.g. a timestamp
  *   hint). Each must be non-empty and newline-free (enforced by `encodeCheckpoint`).
  * @returns The {@link CheckpointResult}.
@@ -78,7 +80,7 @@ export interface CheckpointResult {
  */
 export function checkpoint(
   log: ReferenceLog,
-  signer: NoteSigner,
+  signer: NoteSigner | readonly NoteSigner[],
   extensions?: string[],
 ): CheckpointResult {
   const size = log.size();

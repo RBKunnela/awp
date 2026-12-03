@@ -55,7 +55,7 @@
       "required": ["log_id", "node_key_fpr", "software"],
       "properties": {
         "log_id": { "type": "string", "minLength": 1 },
-        "node_key_fpr": { "type": "string", "minLength": 1, "description": "Ed25519 fingerprint — customer key." },
+        "node_key_fpr": { "type": "string", "minLength": 1, "description": "Signing-key fingerprint (Ed25519 or ML-DSA) — customer key." },
         "software": { "$ref": "#/$defs/software" }
       }
     },

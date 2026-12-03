@@ -12,7 +12,8 @@
  * caller supplies already-parsed JSON; the CLI does the single file read.
  *
  * What it verifies (composing AW-1 + AW-2 + AW-4 + AW-5, no duplication):
- *  - the DSSE Ed25519 signature over the in-toto Statement (AW-2);
+ *  - the DSSE signature(s) over the in-toto Statement — every pinned key,
+ *    Ed25519 and/or ML-DSA (FIPS 204), must verify (AW-2 + PQ profile);
  *  - the in-toto Statement shape + subject binding to the intent (AW-2);
  *  - the WitnessRecord schema + the profile minimums (AW-1);
  *  - the claim-class honesty boundary (no overclaim);
@@ -38,6 +39,7 @@
  */
 
 import type { PublicKeyInput } from '../envelope/index.js';
+import type { SignatureAlg } from '../crypto/keys.js';
 import type { Receipt, Rfc3161TrustAnchor } from '../anchor/index.js';
 import type { FullReceipt } from '../ops/index.js';
 import {
@@ -65,8 +67,12 @@ import {
  * confirmed) OTS anchors a failure instead of a passing "pending" line.
  */
 export interface VerifyOptions {
-  /** The Ed25519 public key the envelope must verify against. */
-  publicKey: PublicKeyInput;
+  /**
+   * The pinned public key the envelope must verify against — or several (e.g.
+   * the issuer's Ed25519 key AND its ML-DSA-87 key), in which case EVERY one
+   * must verify a signature on the envelope.
+   */
+  publicKey: PublicKeyInput | readonly PublicKeyInput[];
   /** Optional predecessor record hash for the chain-link check. */
   expectedPrevRecordHash?: string;
   /**
@@ -79,14 +85,23 @@ export interface VerifyOptions {
    */
   rfc3161TrustAnchor?: Rfc3161TrustAnchor;
   /**
-   * The pinned transparency-log Ed25519 public key (raw 32 bytes, base64, PEM,
-   * or a Node KeyObject). When the receipt carries a `checkpoint` block, the
-   * note signature is verified against THIS key (the embedded
-   * `checkpoint.publicKeyB64` must agree with it); without a pinned key a
-   * checkpoint-bearing receipt FAILS — a receipt must not supply the very key
-   * its transparency claim rests on.
+   * The pinned transparency-log public key(s) (raw bytes, base64, PEM, or a
+   * Node KeyObject; Ed25519 and/or ML-DSA). When the receipt carries a
+   * `checkpoint` block, the note is verified against THESE keys — every one
+   * must verify its signature line, and the embedded `checkpoint.publicKeyB64`
+   * must equal one of them; without a pinned key a checkpoint-bearing receipt
+   * FAILS — a receipt must not supply the very key its transparency claim
+   * rests on.
    */
-  pinnedLogKey?: PublicKeyInput;
+  pinnedLogKey?: PublicKeyInput | readonly PublicKeyInput[];
+  /**
+   * Algorithm policy: every algorithm listed must be among the pinned envelope
+   * keys AND (when the receipt carries a checkpoint) among the pinned log keys.
+   * `['ml-dsa-87']` refuses classical-only assurance — use it once your issuer
+   * signs hybrid, so a receipt whose post-quantum signature was stripped (or a
+   * verifier run without the ML-DSA key) FAILS instead of passing on Ed25519.
+   */
+  requireAlgs?: readonly SignatureAlg[];
   /**
    * The expected log origin (C2SP checkpoint line 1, e.g. `awp.example/log`).
    * When set, a checkpoint whose origin differs FAILS (origin confusion).
@@ -192,7 +207,8 @@ function verifyInternal(input: unknown, options: VerifyOptions): VerifyReport {
 
   // 1. signature + in-toto statement + subject binding (AW-2). This is the gate:
   //    it both proves the signature and yields the trusted decoded record.
-  const sig = checkSignature(receipt.envelope, options.publicKey);
+  const requireAlgs = options.requireAlgs ?? [];
+  const sig = checkSignature(receipt.envelope, options.publicKey, requireAlgs);
   checks.push(...sig.checks);
 
   if (sig.record === undefined) {
@@ -219,7 +235,7 @@ function verifyInternal(input: unknown, options: VerifyOptions): VerifyReport {
 
   // 6. signed C2SP checkpoint (AW-4) — verify FIRST so the inclusion proof and the
   //    anchors fold/bind against the SIGNED root, not an unverified field.
-  const cp = checkCheckpoint(full, options.pinnedLogKey, options.expectedLogOrigin);
+  const cp = checkCheckpoint(full, options.pinnedLogKey, options.expectedLogOrigin, requireAlgs);
   checks.push(cp.check);
 
   // 7. RFC 9162 inclusion proof (AW-4) — the record's leaf is in the checkpoint's
