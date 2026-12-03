@@ -14,6 +14,7 @@ export {
   mlDsaSupported,
   algForRawPublicKey,
   algForKeyObject,
+  algForSpki,
   rawToSpki,
   resolvePublicKeyInput,
   verifySignature,

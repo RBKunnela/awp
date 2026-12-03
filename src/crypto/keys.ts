@@ -184,36 +184,61 @@ export function rawToSpki(alg: SignatureAlg, raw: Uint8Array): Buffer {
  * Resolve any {@link PublicKeyInput} to its algorithm, a `KeyObject`, and its
  * raw bytes. Rejects key types outside {@link SIGNATURE_ALGS}.
  *
+ * The algorithm is read from the SubjectPublicKeyInfo header bytes (not from
+ * `KeyObject.asymmetricKeyType`), and raw / DER / PEM inputs are never
+ * re-exported, so the Ed25519 path needs nothing beyond `createPublicKey` +
+ * `verify` — the same runtime surface as before ML-DSA support (this keeps it
+ * working on Node-compatible runtimes with partial `node:crypto`).
+ *
  * @param key - The public key in any accepted form.
  * @returns The resolved key.
  * @throws {UnsupportedRuntimeError} For an ML-DSA key on a runtime without ML-DSA.
  * @throws {Error} For a malformed key or an unsupported key type.
  */
 export function resolvePublicKeyInput(key: PublicKeyInput): ResolvedPublicKey {
-  let keyObject: KeyObject;
+  let der: Buffer;
+  let given: KeyObject | undefined;
   if (typeof key === 'object' && key !== null && 'asymmetricKeyType' in key) {
     const ko = key as KeyObject;
-    keyObject = ko.type === 'private' ? createPublicKey(ko) : ko;
-    if (keyObject.asymmetricKeyType === undefined) {
-      assertRuntimeFor(keyObject.export({ format: 'der', type: 'spki' }) as Buffer);
-    }
+    given = ko.type === 'private' ? createPublicKey(ko) : ko;
+    der = given.export({ format: 'der', type: 'spki' }) as Buffer;
   } else if (key instanceof Uint8Array) {
     const rawAlg = algForRawPublicKey(key);
-    const der = rawAlg !== undefined ? rawToSpki(rawAlg, key) : Buffer.from(key);
-    keyObject = parseSpki(der);
+    der = rawAlg !== undefined ? rawToSpki(rawAlg, key) : Buffer.from(key);
   } else if (typeof key === 'string') {
-    keyObject = parsePem(key);
+    if (key.includes('-----BEGIN PUBLIC KEY-----')) {
+      der = Buffer.from(key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''), 'base64');
+    } else {
+      // Any other form createPublicKey accepts (e.g. a private-key PEM).
+      given = createPublicKey(key);
+      der = given.export({ format: 'der', type: 'spki' }) as Buffer;
+    }
   } else {
     throw new TypeError('public key must be a KeyObject, raw/DER bytes, or a PEM string');
   }
 
-  const alg = algForKeyObject(keyObject);
-  const der = keyObject.export({ format: 'der', type: 'spki' }) as Buffer;
-  const prefix = ALG_INFO[alg].spkiPrefix;
-  if (der.length !== prefix.length + ALG_INFO[alg].rawPublicKeyLength || !der.subarray(0, prefix.length).equals(prefix)) {
-    throw new Error(`unexpected ${ALG_INFO[alg].label} SubjectPublicKeyInfo encoding`);
+  const alg = algForSpki(der);
+  if (alg === undefined) {
+    const type = given?.asymmetricKeyType ?? describeSpki(der);
+    throw new Error(`unsupported key type "${type}"; AWP signs with ${SIGNATURE_ALGS.join(', ')}`);
   }
-  return { alg, keyObject, raw: new Uint8Array(der.subarray(prefix.length)) };
+  if (ALG_INFO[alg].postQuantum && !mlDsaSupported()) throw new UnsupportedRuntimeError(alg);
+  const keyObject = given ?? createPublicKey({ key: der, format: 'der', type: 'spki' });
+  return { alg, keyObject, raw: new Uint8Array(der.subarray(ALG_INFO[alg].spkiPrefix.length)) };
+}
+
+/**
+ * The algorithm of a DER SubjectPublicKeyInfo, by exact header + length match.
+ *
+ * @param der - DER SPKI bytes.
+ * @returns The algorithm, or `undefined` for any other key type or malformed input.
+ */
+export function algForSpki(der: Uint8Array): SignatureAlg | undefined {
+  const buf = Buffer.from(der);
+  return SIGNATURE_ALGS.find((a) => {
+    const { spkiPrefix, rawPublicKeyLength } = ALG_INFO[a];
+    return buf.length === spkiPrefix.length + rawPublicKeyLength && buf.subarray(0, spkiPrefix.length).equals(spkiPrefix);
+  });
 }
 
 /**
@@ -282,27 +307,14 @@ function mlDsaAlgInDer(der: Uint8Array): SignatureAlg | undefined {
   return ML_DSA_BY_ARC[buf[at + ML_DSA_OID_PREFIX.length]!];
 }
 
-/**
- * Refuse an ML-DSA key up front on a runtime without ML-DSA. Needed because an
- * older OpenSSL may still PARSE the SPKI (yielding a KeyObject of unknown type)
- * rather than reject it — the reason must name the runtime, not the key.
- */
-function assertRuntimeFor(der: Uint8Array): void {
+/** A short label for an unsupported SPKI (used only in error messages). */
+function describeSpki(der: Uint8Array): string {
   const mlDsa = mlDsaAlgInDer(der);
-  if (mlDsa !== undefined && !mlDsaSupported()) throw new UnsupportedRuntimeError(mlDsa);
-}
-
-/** Parse DER SPKI (ML-DSA on an old runtime → {@link UnsupportedRuntimeError}). */
-function parseSpki(der: Buffer): KeyObject {
-  assertRuntimeFor(der);
-  return createPublicKey({ key: der, format: 'der', type: 'spki' });
-}
-
-/** Parse a PEM key (ML-DSA on an old runtime → {@link UnsupportedRuntimeError}). */
-function parsePem(pem: string): KeyObject {
-  const body = pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
-  assertRuntimeFor(Buffer.from(body, 'base64'));
-  return createPublicKey(pem);
+  if (mlDsa !== undefined) return `malformed ${mlDsa}`;
+  if (Buffer.from(der).indexOf(Buffer.from('06092a864886f70d010101', 'hex')) !== -1) return 'rsa';
+  if (Buffer.from(der).indexOf(Buffer.from('06072a8648ce3d0201', 'hex')) !== -1) return 'ec';
+  if (Buffer.from(der).indexOf(Buffer.from('06032b6571', 'hex')) !== -1) return 'ed448';
+  return 'unknown';
 }
 
 /**

@@ -18,6 +18,7 @@ import {
   SIGNATURE_ALGS,
   UnsupportedRuntimeError,
   algForRawPublicKey,
+  algForSpki,
   generateTestKeyPair,
   isSignatureAlg,
   mlDsaSupported,
@@ -86,6 +87,30 @@ describe('resolvePublicKeyInput — Ed25519 (every runtime)', () => {
     ['ed448', () => generateKeyPairSync('ed448').publicKey],
   ])('rejects a %s key (algorithm confusion guard)', (_name, make) => {
     expect(() => resolvePublicKeyInput(make())).toThrow(/unsupported key type/);
+  });
+
+  it('accepts a private-key PEM string (derives the public key), as before', () => {
+    const { privateKey, publicKey: pub } = generateKeyPairSync('ed25519');
+    const r = resolvePublicKeyInput(privateKey.export({ format: 'pem', type: 'pkcs8' }) as string);
+    expect(r.alg).toBe('ed25519');
+    expect(Buffer.from(r.raw).equals((pub.export({ format: 'der', type: 'spki' }) as Buffer).subarray(-32))).toBe(true);
+  });
+
+  it('rejects an RSA public key given as PEM or DER (detected from the SPKI header)', () => {
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
+    expect(() => resolvePublicKeyInput(rsa.export({ format: 'pem', type: 'spki' }) as string)).toThrow(
+      /unsupported key type "rsa"/,
+    );
+    expect(() => resolvePublicKeyInput(new Uint8Array(rsa.export({ format: 'der', type: 'spki' }) as Buffer))).toThrow(
+      /unsupported key type/,
+    );
+  });
+
+  it('algForSpki needs the exact header AND length', () => {
+    const der = new Uint8Array(publicKey.export({ format: 'der', type: 'spki' }) as Buffer);
+    expect(algForSpki(der)).toBe('ed25519');
+    expect(algForSpki(der.subarray(0, der.length - 1))).toBeUndefined();
+    expect(algForSpki(new Uint8Array(0))).toBeUndefined();
   });
 
   it('verifySignature rejects a wrong-length signature without throwing', () => {
