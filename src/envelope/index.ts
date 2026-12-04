@@ -31,6 +31,7 @@ export {
   createTestSigner,
   signerFromPrivateKey,
   buildStatement,
+  MAX_ENVELOPE_SIGNATURES,
 } from './dsse.js';
 
 export type {
@@ -41,6 +42,7 @@ export type {
   PublicKeyInput,
   DecodeResult,
   VerifyEnvelopeResult,
+  VerifyEnvelopeOptions,
   EnvelopeCheck,
 } from './dsse.js';
 

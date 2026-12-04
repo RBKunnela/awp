@@ -342,6 +342,21 @@ node bin/awp.js verify test/verify/fixtures/full-receipt-tampered.json
 # RESULT: FAIL  failed checks: inclusion
 ```
 
+**Post-quantum hybrid receipt (Ed25519 + ML-DSA-87, Node.js ≥ 24.7):** pin both
+issuer keys and both log keys; `--require-alg ml-dsa-87` refuses classical-only
+assurance. See [docs/spec/AWP-PQ-hybrid.md](docs/spec/AWP-PQ-hybrid.md).
+
+```bash
+node bin/awp.js verify samples/pq-hybrid/receipt.json \
+  --pubkey samples/pq-hybrid/issuer-ed25519.pub.pem \
+  --pubkey samples/pq-hybrid/issuer-ml-dsa-87.pub.pem \
+  --log-pubkey samples/pq-hybrid/log-ed25519.pub.b64 \
+  --log-pubkey samples/pq-hybrid/log-ml-dsa-87.pub.pem \
+  --require-alg ml-dsa-87
+# signature: all 2 pinned keys verified … Ed25519 + ML-DSA-87 (hybrid: classical + post-quantum)
+# RESULT: PASS
+```
+
 **Exhaustive smoke (maintainers):**
 
 ```bash
@@ -508,7 +523,25 @@ const report = verify(receiptBundle, {
 });
 ```
 
-CLI options: `--pubkey`, `--prev`, `--tsa-pubkey`, `--tsa-qualified`, `--json`.
+CLI options: `--pubkey` (repeatable), `--log-pubkey` (repeatable), `--log-origin`,
+`--require-alg`, `--prev`, `--tsa-pubkey`, `--tsa-qualified`,
+`--require-confirmed-anchor`, `--json`.
+
+**Post-quantum hybrid (Ed25519 + ML-DSA-87):** pass several signers to sign, and
+several keys to verify — every pinned key must verify:
+
+```ts
+const envelope = signEnvelope(record, [ed25519Signer, mlDsa87Signer]);
+const report = verify(receipt, {
+  publicKey: [issuerEd25519Pem, issuerMlDsa87Pem],
+  pinnedLogKey: [logEd25519Raw, logMlDsa87Pem],
+  requireAlgs: ['ml-dsa-87'],
+});
+```
+
+ML-DSA needs Node.js ≥ 24.7 (OpenSSL ≥ 3.5); on older runtimes an ML-DSA key
+fails verification with the reason named. Details:
+[docs/spec/AWP-PQ-hybrid.md](docs/spec/AWP-PQ-hybrid.md).
 
 ---
 
@@ -518,7 +551,7 @@ CLI options: `--pubkey`, `--prev`, `--tsa-pubkey`, `--tsa-qualified`, `--json`.
 
 | Layer | Standard | CLI check |
 |-------|----------|-----------|
-| Signed record | DSSE + in-toto Statement | `signature`, `statement` |
+| Signed record | DSSE + in-toto Statement (Ed25519, optionally + ML-DSA-87) | `signature`, `statement` |
 | Schema / profile / honesty | AWP WitnessRecord | `schema`, `profile`, `claim-class` |
 | Log membership | RFC 9162 inclusion | `inclusion` |
 | Log head | C2SP checkpoint | `checkpoint` |
@@ -564,6 +597,7 @@ Channel: [@FriendlyAI_fi](https://www.youtube.com/@FriendlyAI_fi)
 | Doc | Content |
 |-----|---------|
 | [spec/AWP-v0.1.md](docs/spec/AWP-v0.1.md) | Normative specification |
+| [spec/AWP-PQ-hybrid.md](docs/spec/AWP-PQ-hybrid.md) | Post-quantum hybrid profile (Ed25519 + ML-DSA-87) |
 | [receipts.md](docs/receipts.md) | Bundle wire format + leaf rule |
 | [anchoring.md](docs/anchoring.md) | Time anchors |
 | [THE-CASE-FOR-AWP.md](docs/THE-CASE-FOR-AWP.md) | Strategy / 80–20 honesty |
@@ -586,6 +620,7 @@ Channel: [@FriendlyAI_fi](https://www.youtube.com/@FriendlyAI_fi)
 - [x] 368/368 tests, CI  
 - [x] Live namespace on `awp.paybotfin.com`  
 - [x] **npm `agent-witness-protocol@0.2.0`**  
+- [x] Post-quantum hybrid signatures (Ed25519 + ML-DSA-87) in envelope + checkpoint  
 - [ ] Production multi-tenant witness (depends on this package via npm, not `file:`)  
 - [ ] Automatic receipt attach from paybot-core authorize/settle  
 - [ ] Optional SCITT export adapter (customer-triggered)  

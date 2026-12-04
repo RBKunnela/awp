@@ -89,7 +89,11 @@ export interface WireCheckpoint {
   note: string;
   /** The log's signed-note key name (equals the checkpoint origin for AWP). */
   keyName: string;
-  /** The log's 32-byte Ed25519 public key, base64, for note-signature verify. */
+  /**
+   * The log's primary raw public key, base64 (Ed25519 32 B; for a hybrid log
+   * still the Ed25519 key). Informational: `verify` requires it to equal one of
+   * the OPERATOR-PINNED log keys and checks the note against the pinned keys.
+   */
   publicKeyB64: string;
 }
 
@@ -115,7 +119,7 @@ export interface ProofInputs {
   record: WitnessRecord;
   /** The signed DSSE envelope over `record` (AW-2 `signEnvelope` output). */
   envelope: unknown;
-  /** The log's 32-byte Ed25519 public key (for the receipt's checkpoint block). */
+  /** The log's primary raw public key (for the receipt's checkpoint block). */
   signerPublicKey: Uint8Array;
   /** The sealed checkpoint (`checkpoint(store, signer)`) covering the leaf. */
   checkpoint: CheckpointResult;

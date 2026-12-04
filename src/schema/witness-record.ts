@@ -153,13 +153,13 @@ const SoftwareSchema = z
 
 /**
  * `deployment` block — which deployment's log and key witnessed this record.
- * `node_key_fpr` is the customer-held Ed25519 fingerprint; AWP-the-company holds
- * nothing.
+ * `node_key_fpr` is the fingerprint of the customer-held signing key (Ed25519,
+ * or ML-DSA for a post-quantum deployment); AWP-the-company holds nothing.
  */
 const DeploymentSchema = z
   .object({
     log_id: z.string().min(1).describe('origin string of this deployment log'),
-    node_key_fpr: z.string().min(1).describe('Ed25519 fingerprint — customer key'),
+    node_key_fpr: z.string().min(1).describe('Signing-key fingerprint (Ed25519 or ML-DSA) — customer key'),
     software: SoftwareSchema,
   })
   .strict();

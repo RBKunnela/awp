@@ -11,7 +11,16 @@ Only the latest **0.2.x** release line receives security fixes.
 
 ## Test keys (not secrets)
 
-Fixture files under `test/**` and `samples/` embed **deterministic Ed25519 TEST keys** so auditors can re-derive signatures offline. They are intentional, public, and **must never** be used in production. Gitleaks allowlists those paths via `.gitleaks.toml`.
+Fixture files under `test/**` and `samples/` embed **deterministic Ed25519 and ML-DSA-87 TEST keys** so auditors can re-derive signatures offline. They are intentional, public, and **must never** be used in production. Gitleaks allowlists those paths via `.gitleaks.toml`.
+
+## Post-quantum signatures
+
+AWP supports hybrid Ed25519 + ML-DSA-87 (FIPS 204) signatures on envelopes and
+checkpoints (`docs/spec/AWP-PQ-hybrid.md`). Post-quantum assurance requires the
+verifier to **pin the ML-DSA keys** (and, to refuse classical-only receipts, to
+pass `--require-alg ml-dsa-87`). A verifier that pins only Ed25519 keys still
+passes hybrid receipts, with classical assurance only. RFC 3161 time-stamp
+tokens remain signed with the TSA's own (classical) key.
 
 ## Reporting a vulnerability
 

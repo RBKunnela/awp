@@ -38,6 +38,10 @@
       "types": "./dist/schema/index.d.ts",
       "import": "./dist/schema/index.js"
     },
+    "./crypto": {
+      "types": "./dist/crypto/index.d.ts",
+      "import": "./dist/crypto/index.js"
+    },
     "./envelope": {
       "types": "./dist/envelope/index.d.ts",
       "import": "./dist/envelope/index.js"
@@ -77,6 +81,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "regen:fixtures": "node test/regenerate-signed-fixtures.mjs",
+    "regen:pq-hybrid-sample": "npm run build && node test/verify/fixtures/generate-pq-hybrid-receipt.mjs",
     "gen:multi-profile-receipts": "npm run build && node tools/generate-multi-profile-receipts.mjs"
   },
   "dependencies": {

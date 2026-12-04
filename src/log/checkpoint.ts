@@ -26,7 +26,7 @@
  *   - The leading rune on each signature line is EM DASH U+2014, then a space.
  *   - `base64(keyID || sig)` is standard base64 of (4-byte big-endian key ID ||
  *     the raw signature bytes). For Ed25519 the signature is 64 bytes → 68 bytes
- *     total → 92 base64 chars.
+ *     total → 92 base64 chars. For ML-DSA-87 it is 4627 bytes.
  *   - The signature is computed over the NOTE TEXT (the checkpoint body, ending
  *     in `\n`) — NOT over the blank line or the signature lines.
  *
@@ -37,14 +37,30 @@
  *   The `0x0A` is a literal newline byte; `0x01` is the Ed25519 signature-type
  *   algorithm byte. The first 4 bytes of that SHA-256 are the big-endian key ID.
  *
- * ─────────────────────────────────────────────────────────────────────────────
- * Key custody: signing goes through a caller-supplied closure (the log holds its
- * own Ed25519 key); this OPEN package never generates or holds production keys.
- * A test signer is provided for vectors/tests ONLY. Verification takes a raw
- * 32-byte Ed25519 public key plus the expected key name.
+ * ML-DSA key ID (AWP post-quantum profile, `docs/spec/AWP-PQ-hybrid.md`):
  *
- * Dependencies: Node `crypto` (stdlib Ed25519 + SHA-256), `./merkle-rfc9162`
- * (root hex/bytes helpers).
+ *   keyID = SHA-256( <key name> || 0x0A || 0xFF || <AWP type id> || <raw ML-DSA pubkey> )[:4]
+ *   <AWP type id> = UTF-8 "https://awp.paybotfin.com/signed-note/v1/ml-dsa-87"
+ *                   (or …/ml-dsa-44, …/ml-dsa-65)
+ *
+ *   C2SP assigns no identifier byte to plain (non-cosignature) ML-DSA note
+ *   signatures; it reserves `0xFF` for such types and RECOMMENDS following it
+ *   with a longer identifier unlikely to collide. AWP does exactly that. The
+ *   signature is pure ML-DSA (empty context) over the note text — the same bytes
+ *   the Ed25519 line signs. A hybrid checkpoint carries one Ed25519 line and one
+ *   ML-DSA line under the same key name; their key IDs differ by construction,
+ *   and verifiers that know only Ed25519 ignore the ML-DSA line (C2SP: unknown
+ *   keys MUST be ignored).
+ *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Key custody: signing goes through caller-supplied closures (the log holds its
+ * own keys); this OPEN package never generates or holds production keys.
+ * A test signer is provided for vectors/tests ONLY. Verification takes one or
+ * more raw public keys (Ed25519 32 B, ML-DSA per FIPS 204) plus the expected key
+ * name; when several are given, EVERY one must verify.
+ *
+ * Dependencies: Node `crypto` (stdlib Ed25519 / ML-DSA + SHA-256),
+ * `../crypto/keys` (algorithm registry), `./merkle-rfc9162` (root helpers).
  * Used by: `./index`, AW-5 (anchors the checkpoint root), AW-6 (binds a receipt's
  * inclusion proof to a verified checkpoint).
  *
@@ -56,22 +72,32 @@
  * if (v.ok) console.log(parseCheckpoint(v.text));
  */
 
+import { sign as nodeSign, createHash, type KeyObject } from 'node:crypto';
 import {
-  createPublicKey,
-  generateKeyPairSync,
-  sign as nodeSign,
-  verify as nodeVerify,
-  createHash,
-  type KeyObject,
-} from 'node:crypto';
+  ALG_INFO,
+  SIGNATURE_ALGS,
+  algForRawPublicKey,
+  generateTestKeyPair,
+  resolvePublicKeyInput,
+  verifySignature,
+  type ResolvedPublicKey,
+  type SignatureAlg,
+} from '../crypto/keys.js';
 import { HASH_SIZE } from './merkle-rfc9162.js';
 
 /** EM DASH (U+2014) — the leading rune of every signed-note signature line. */
 const EM_DASH = '—';
 /** Ed25519 signature-type / algorithm byte in the C2SP key-ID hash. */
 const ED25519_ALG_BYTE = 0x01;
-/** Raw Ed25519 signature length in bytes (RFC 8032). */
-const ED25519_SIG_LEN = 64;
+/** C2SP signature type reserved for types without an assigned identifier byte. */
+const UNASSIGNED_ALG_BYTE = 0xff;
+/** Prefix of AWP's long signature-type identifiers that follow `0xFF`. */
+export const AWP_NOTE_SIGTYPE_PREFIX = 'https://awp.paybotfin.com/signed-note/v1/';
+/**
+ * The most signature lines a note may carry. C2SP lets implementations reject
+ * notes with too many signatures; this bounds verifier work on hostile input.
+ */
+export const MAX_NOTE_SIGNATURES = 100;
 
 /** A parsed C2SP tlog-checkpoint. */
 export interface Checkpoint {
@@ -184,8 +210,8 @@ export function parseCheckpoint(text: string): ParseCheckpointResult {
 
 /**
  * A signing function injected by the log's key holder: given the exact note text
- * BYTES, return the raw 64-byte Ed25519 signature. The OPEN package never sees
- * the private key.
+ * BYTES, return the raw signature (Ed25519: 64 B; ML-DSA: per FIPS 204). The
+ * OPEN package never sees the private key.
  */
 export type NoteSignFn = (noteTextBytes: Uint8Array) => Uint8Array;
 
@@ -193,55 +219,101 @@ export type NoteSignFn = (noteTextBytes: Uint8Array) => Uint8Array;
 export interface NoteSigner {
   /** The log's signed-note key name (typically equal to, or tied to, the origin). */
   name: string;
-  /** The log's 32-byte Ed25519 public key (used to derive the 4-byte key ID). */
+  /** The log's raw public key (Ed25519 32 B or ML-DSA), used to derive the key ID. */
   publicKey: Uint8Array;
-  /** Produce a raw Ed25519 signature over the note text bytes. */
+  /** Produce a raw signature over the note text bytes. */
   sign: NoteSignFn;
+  /** The key's algorithm. Optional: inferred from the public key length. */
+  alg?: SignatureAlg;
 }
 
 /**
- * Compute the C2SP signed-note 4-byte Ed25519 key ID:
- * `SHA-256(name || 0x0A || 0x01 || pubkey)[:4]`, big-endian.
+ * The signature-type bytes that enter the key-ID hash for an algorithm:
+ * `0x01` for Ed25519 (C2SP), `0xFF || UTF-8(AWP type id)` for ML-DSA (AWP).
+ *
+ * @param alg - The signature algorithm.
+ * @returns The signature-type bytes.
+ */
+export function noteSignatureType(alg: SignatureAlg): Uint8Array {
+  if (alg === 'ed25519') return Uint8Array.of(ED25519_ALG_BYTE);
+  return new Uint8Array(
+    Buffer.concat([Uint8Array.of(UNASSIGNED_ALG_BYTE), Buffer.from(AWP_NOTE_SIGTYPE_PREFIX + alg, 'utf8')]),
+  );
+}
+
+/**
+ * Resolve the algorithm of a raw note key, checking it against a declared one.
+ *
+ * @throws {RangeError} If the length matches no algorithm, or not the declared one.
+ */
+function noteKeyAlg(publicKey: Uint8Array, declared?: SignatureAlg): SignatureAlg {
+  const inferred = algForRawPublicKey(publicKey);
+  if (inferred === undefined) {
+    const lengths = SIGNATURE_ALGS.map((a) => `${ALG_INFO[a].label} ${ALG_INFO[a].rawPublicKeyLength} B`).join(', ');
+    throw new RangeError(`raw public key length ${publicKey.length} matches no supported algorithm (${lengths})`);
+  }
+  if (declared !== undefined && declared !== inferred) {
+    throw new RangeError(
+      `${ALG_INFO[declared].label} public key must be ${ALG_INFO[declared].rawPublicKeyLength} bytes (got ${publicKey.length})`,
+    );
+  }
+  return inferred;
+}
+
+/**
+ * Compute the 4-byte signed-note key ID, big-endian:
+ * `SHA-256(name || 0x0A || signature type || raw pubkey)[:4]`, where the
+ * signature type is {@link noteSignatureType}(alg). For Ed25519 this is exactly
+ * the C2SP key ID.
  *
  * @param name - The signed-note key name.
- * @param publicKey - The 32-byte Ed25519 public key.
+ * @param publicKey - The raw public key (Ed25519 32 B or ML-DSA).
+ * @param alg - Optional algorithm; inferred from the key length when omitted.
  * @returns The 4-byte key ID.
- * @throws {RangeError} If `publicKey` is not 32 bytes.
+ * @throws {RangeError} If the key length matches no supported algorithm (or not `alg`).
  *
  * @example
  * keyId('awp.example/log', pub); // Uint8Array(4)
  */
-export function keyId(name: string, publicKey: Uint8Array): Uint8Array {
-  if (publicKey.length !== 32) {
-    throw new RangeError(`Ed25519 public key must be 32 bytes (got ${publicKey.length})`);
-  }
+export function keyId(name: string, publicKey: Uint8Array, alg?: SignatureAlg): Uint8Array {
+  const resolved = noteKeyAlg(publicKey, alg);
   const h = createHash('sha256');
   h.update(Buffer.from(name, 'utf8'));
   h.update(Uint8Array.of(0x0a)); // literal newline byte
-  h.update(Uint8Array.of(ED25519_ALG_BYTE)); // Ed25519 algorithm byte
+  h.update(noteSignatureType(resolved)); // signature-type byte(s)
   h.update(publicKey);
   return new Uint8Array(h.digest()).slice(0, 4);
 }
 
 /**
- * Sign a note text with one Ed25519 signer, producing the C2SP signed-note wire
- * text: the note text, a blank line, then a single signature line. Append more
- * signatures (e.g. witness cosignatures) with {@link addSignature}.
+ * Sign a note text, producing the C2SP signed-note wire text: the note text, a
+ * blank line, then one signature line per signer (in order). Pass an Ed25519
+ * and an ML-DSA signer for a hybrid checkpoint. Append more signatures later
+ * (e.g. witness cosignatures) with {@link addSignature}.
  *
  * @param noteText - The note text (e.g. a checkpoint body ending in `\n`).
- * @param signer - The log's note signer.
+ * @param signer - The log's note signer, or several.
  * @returns The signed-note text.
- * @throws {Error} If `noteText` does not end in a newline (signed-note requires it).
+ * @throws {Error} If `noteText` does not end in a newline (signed-note requires
+ *   it) or no signer is given.
  *
  * @example
  * const note = signNote(encodeCheckpoint(cp), signer);
+ * const hybrid = signNote(encodeCheckpoint(cp), [edSigner, mlDsaSigner]);
  */
-export function signNote(noteText: string, signer: NoteSigner): string {
+export function signNote(noteText: string, signer: NoteSigner | readonly NoteSigner[]): string {
   if (!noteText.endsWith('\n')) {
     throw new Error('signed-note text must end with a newline (U+000A)');
   }
-  const sigLine = signatureLine(noteText, signer);
-  return noteText + '\n' + sigLine + '\n';
+  const signers = asList(signer);
+  if (signers.length === 0) {
+    throw new Error('signNote needs at least one signer');
+  }
+  if (signers.length > MAX_NOTE_SIGNATURES) {
+    throw new Error(`signNote accepts at most ${MAX_NOTE_SIGNATURES} signers (got ${signers.length})`);
+  }
+  const lines = signers.map((s) => signatureLine(noteText, s) + '\n');
+  return noteText + '\n' + lines.join('');
 }
 
 /**
@@ -259,6 +331,9 @@ export function signNote(noteText: string, signer: NoteSigner): string {
 export function addSignature(note: string, signer: NoteSigner): string {
   const split = splitNote(note);
   if (!split.ok) throw new Error(`cannot add signature: ${split.reason}`);
+  if (split.signatures.length >= MAX_NOTE_SIGNATURES) {
+    throw new Error(`cannot add signature: note already has ${MAX_NOTE_SIGNATURES} signature lines (the maximum)`);
+  }
   const sigLine = signatureLine(split.text, signer);
   return note.endsWith('\n') ? note + sigLine + '\n' : note + '\n' + sigLine + '\n';
 }
@@ -271,10 +346,12 @@ export function addSignature(note: string, signer: NoteSigner): string {
  * @returns The signature line (without trailing newline).
  */
 function signatureLine(noteText: string, signer: NoteSigner): string {
-  const id = keyId(signer.name, signer.publicKey);
+  const alg = noteKeyAlg(signer.publicKey, signer.alg);
+  const id = keyId(signer.name, signer.publicKey, alg);
   const sig = signer.sign(new TextEncoder().encode(noteText));
-  if (sig.length !== ED25519_SIG_LEN) {
-    throw new Error(`Ed25519 signature must be ${ED25519_SIG_LEN} bytes (got ${sig.length})`);
+  const expected = ALG_INFO[alg].signatureLength;
+  if (sig.length !== expected) {
+    throw new Error(`${ALG_INFO[alg].label} signature must be ${expected} bytes (got ${sig.length})`);
   }
   const blob = Buffer.concat([Buffer.from(id), Buffer.from(sig)]);
   return `${EM_DASH} ${signer.name} ${blob.toString('base64')}`;
@@ -315,6 +392,9 @@ export function splitNote(note: string): SplitNoteResult {
   const sigLines = sigBlock.split('\n').filter((l) => l.length > 0);
   if (sigLines.length === 0) {
     return { ok: false, reason: 'signed note has no signature lines' };
+  }
+  if (sigLines.length > MAX_NOTE_SIGNATURES) {
+    return { ok: false, reason: `signed note has ${sigLines.length} signature lines; at most ${MAX_NOTE_SIGNATURES} are accepted` };
   }
   const signatures: NoteSignature[] = [];
   for (const line of sigLines) {
@@ -365,8 +445,10 @@ function parseSignatureLine(
 export interface NoteVerifier {
   /** The expected signed-note key name. */
   name: string;
-  /** The log's 32-byte Ed25519 public key. */
+  /** The log's raw public key (Ed25519 32 B or ML-DSA). */
   publicKey: Uint8Array;
+  /** The key's algorithm. Optional: inferred from the public key length. */
+  alg?: SignatureAlg;
 }
 
 /** A single named check result, mirroring the AW-2/AW-3 per-check report contract. */
@@ -385,27 +467,35 @@ export type VerifyNoteResult =
   | { ok: false; checks: NoteCheck[] };
 
 /**
- * Verify a C2SP signed note FAIL-CLOSED against one Ed25519 verifier (name +
- * public key). Reports each check by name:
+ * Verify a C2SP signed note FAIL-CLOSED against one or more pinned verifiers
+ * (name + public key). When several are given, EVERY one must verify — a hybrid
+ * checkpoint with its ML-DSA line stripped fails for a verifier that pinned the
+ * ML-DSA key. Reports each check by name:
  *
- *  1. `note-shape` — the note splits into text + ≥1 well-formed signature line;
- *  2. `key-id`     — at least one signature line matches the expected name AND
- *                    its 4-byte key ID equals `keyId(name, publicKey)`;
- *  3. `signature`  — that signature verifies (Ed25519) over the note TEXT bytes.
+ *  1. `note-shape` — the note splits into text + 1..{@link MAX_NOTE_SIGNATURES}
+ *                    well-formed signature lines;
+ *  2. `key-id`     — for every verifier, a signature line matches the expected
+ *                    name AND its 4-byte key ID equals `keyId(name, publicKey)`;
+ *  3. `signature`  — each of those signatures verifies over the note TEXT bytes.
  *
- * A tampered checkpoint body (changed size or root) changes the note text, so
- * the Ed25519 signature fails `signature`. A wrong key fails `key-id`/`signature`.
+ * Signature lines from keys not pinned here are ignored (C2SP: verifiers MUST
+ * ignore signatures from unknown keys). A tampered checkpoint body changes the
+ * note text, so every signature fails. A wrong key fails `key-id`/`signature`.
+ * An ML-DSA verifier on a runtime without ML-DSA fails `signature`, naming the
+ * runtime requirement.
  *
  * @param note - The signed-note text.
- * @param verifier - The expected name + 32-byte Ed25519 public key.
+ * @param verifier - The expected name + raw public key, or several.
  * @returns Per-check list, plus the verified note text on success.
  *
  * @example
  * const r = verifyNote(note, { name: 'awp.example/log', publicKey });
+ * const h = verifyNote(note, [edVerifier, mlDsaVerifier]);
  * if (r.ok) console.log(parseCheckpoint(r.text));
  */
-export function verifyNote(note: string, verifier: NoteVerifier): VerifyNoteResult {
+export function verifyNote(note: string, verifier: NoteVerifier | readonly NoteVerifier[]): VerifyNoteResult {
   const checks: NoteCheck[] = [];
+  const verifiers = asList(verifier);
 
   const split = splitNote(note);
   if (!split.ok) {
@@ -414,55 +504,74 @@ export function verifyNote(note: string, verifier: NoteVerifier): VerifyNoteResu
   }
   checks.push({ name: 'note-shape', ok: true, reason: `well-formed signed note with ${split.signatures.length} signature(s)` });
 
-  let expectedId: Uint8Array;
-  try {
-    expectedId = keyId(verifier.name, verifier.publicKey);
-  } catch (err) {
-    checks.push({ name: 'key-id', ok: false, reason: `invalid verifier key: ${(err as Error).message}` });
+  if (verifiers.length === 0) {
+    checks.push({ name: 'key-id', ok: false, reason: 'no verifier key supplied' });
     return { ok: false, checks };
   }
+  const multi = verifiers.length > 1;
 
-  const candidate = split.signatures.find(
-    (s) => s.name === verifier.name && bytesEqual(s.keyId, expectedId),
-  );
-  if (candidate === undefined) {
-    checks.push({
-      name: 'key-id',
-      ok: false,
-      reason: `no signature line matches name "${verifier.name}" with the expected key ID`,
-    });
-    return { ok: false, checks };
+  // 2. key-id: every pinned verifier has a matching signature line.
+  const matched: { verifier: NoteVerifier; alg: SignatureAlg; signature: NoteSignature }[] = [];
+  for (const v of verifiers) {
+    let alg: SignatureAlg;
+    let expectedId: Uint8Array;
+    try {
+      alg = noteKeyAlg(v.publicKey, v.alg);
+      expectedId = keyId(v.name, v.publicKey, alg);
+    } catch (err) {
+      checks.push({ name: 'key-id', ok: false, reason: `invalid verifier key: ${(err as Error).message}` });
+      return { ok: false, checks };
+    }
+    const candidate = split.signatures.find((s) => s.name === v.name && bytesEqual(s.keyId, expectedId));
+    if (candidate === undefined) {
+      checks.push({
+        name: 'key-id',
+        ok: false,
+        reason:
+          `no signature line matches name "${v.name}" with the expected key ID` +
+          (multi ? ` (${ALG_INFO[alg].label} key)` : ''),
+      });
+      return { ok: false, checks };
+    }
+    matched.push({ verifier: v, alg, signature: candidate });
   }
-  checks.push({ name: 'key-id', ok: true, reason: `signature line for "${verifier.name}" matches the expected key ID` });
+  const names = [...new Set(verifiers.map((v) => v.name))].map((n) => `"${n}"`).join(', ');
+  checks.push({
+    name: 'key-id',
+    ok: true,
+    reason: multi
+      ? `signature lines for ${names} match the expected key IDs (${matched.map((m) => ALG_INFO[m.alg].label).join(' + ')})`
+      : `signature line for ${names} matches the expected key ID`,
+  });
 
-  let keyObject: KeyObject;
-  try {
-    keyObject = ed25519PublicKeyObject(verifier.publicKey);
-  } catch (err) {
-    checks.push({ name: 'signature', ok: false, reason: `invalid public key: ${(err as Error).message}` });
-    return { ok: false, checks };
+  // 3. signature: each matched line verifies over the note text.
+  const textBytes = new TextEncoder().encode(split.text);
+  const resolved: ResolvedPublicKey[] = [];
+  for (const m of matched) {
+    let key: ResolvedPublicKey;
+    try {
+      key = resolvePublicKeyInput(m.verifier.publicKey);
+    } catch (err) {
+      checks.push({ name: 'signature', ok: false, reason: `invalid public key: ${(err as Error).message}` });
+      return { ok: false, checks };
+    }
+    if (!verifySignature(key, textBytes, m.signature.signature)) {
+      checks.push({
+        name: 'signature',
+        ok: false,
+        reason: `${ALG_INFO[m.alg].label} signature did not verify over the note text (tampered checkpoint or wrong key)`,
+      });
+      return { ok: false, checks };
+    }
+    resolved.push(key);
   }
-
-  let sigOk = false;
-  try {
-    sigOk = nodeVerify(
-      null,
-      new TextEncoder().encode(split.text),
-      keyObject,
-      Buffer.from(candidate.signature),
-    );
-  } catch {
-    sigOk = false;
-  }
-  if (!sigOk) {
-    checks.push({
-      name: 'signature',
-      ok: false,
-      reason: 'Ed25519 signature did not verify over the note text (tampered checkpoint or wrong key)',
-    });
-    return { ok: false, checks };
-  }
-  checks.push({ name: 'signature', ok: true, reason: 'Ed25519 signature verified over the note text' });
+  checks.push({
+    name: 'signature',
+    ok: true,
+    reason: multi
+      ? `all ${resolved.length} pinned keys verified over the note text: ${resolved.map((k) => ALG_INFO[k.alg].label).join(' + ')}${noteAssurance(resolved)}`
+      : `${ALG_INFO[resolved[0]!.alg].label} signature verified over the note text`,
+  });
 
   return { ok: true, checks, text: split.text };
 }
@@ -471,23 +580,18 @@ export function verifyNote(note: string, verifier: NoteVerifier): VerifyNoteResu
 // Internal helpers + test-only signer.
 // ---------------------------------------------------------------------------
 
-/** The fixed 12-byte DER prefix for an Ed25519 SubjectPublicKeyInfo. */
-const ED25519_SPKI_PREFIX = Buffer.from([
-  0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
-]);
+/** `T | readonly T[]` → `readonly T[]` (Array.isArray does not narrow readonly arrays). */
+function asList<T extends object>(value: T | readonly T[]): readonly T[] {
+  return Array.isArray(value) ? (value as readonly T[]) : [value as T];
+}
 
-/**
- * Wrap a raw 32-byte Ed25519 public key as a Node `KeyObject` via DER SPKI.
- *
- * @param raw - The raw 32-byte Ed25519 public key.
- * @returns A Node public `KeyObject`.
- */
-function ed25519PublicKeyObject(raw: Uint8Array): KeyObject {
-  if (raw.length !== 32) {
-    throw new Error(`Ed25519 public key must be 32 bytes (got ${raw.length})`);
-  }
-  const der = Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(raw)]);
-  return createPublicKey({ key: der, format: 'der', type: 'spki' });
+/** `" (hybrid: classical + post-quantum)"` etc., for a verified key set. */
+function noteAssurance(keys: readonly ResolvedPublicKey[]): string {
+  const pq = keys.some((k) => ALG_INFO[k.alg].postQuantum);
+  const classical = keys.some((k) => !ALG_INFO[k.alg].postQuantum);
+  if (pq && classical) return ' (hybrid: classical + post-quantum)';
+  if (pq) return ' (post-quantum)';
+  return '';
 }
 
 /** Length-checked byte equality. */
@@ -498,36 +602,40 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 /**
- * Create an in-process Ed25519 {@link NoteSigner} + a matching {@link NoteVerifier}
+ * Create an in-process {@link NoteSigner} + a matching {@link NoteVerifier}
  * for tests and committed vectors ONLY. Real logs inject their own signer; the
  * OPEN package never generates or holds production keys.
  *
  * @param name - The signed-note key name to use.
+ * @param alg - The algorithm (default `ed25519`; ML-DSA needs Node ≥ 24.7).
  * @returns `{ signer, verifier, publicKey, privateKey }`.
+ * @throws {UnsupportedRuntimeError} For ML-DSA on a runtime without it.
  *
  * @example
  * const { signer, verifier } = createTestNoteSigner('awp.example/log');
  * const note = signNote(encodeCheckpoint(cp), signer);
  * verifyNote(note, verifier).ok; // true
  */
-export function createTestNoteSigner(name: string): {
+export function createTestNoteSigner(
+  name: string,
+  alg: SignatureAlg = 'ed25519',
+): {
   signer: NoteSigner;
   verifier: NoteVerifier;
   publicKey: Uint8Array;
   privateKey: KeyObject;
 } {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  // Extract the raw 32-byte public key from the DER SPKI (last 32 bytes).
-  const spki = publicKey.export({ format: 'der', type: 'spki' }) as Buffer;
-  const rawPub = new Uint8Array(spki.subarray(spki.length - 32));
+  const { publicKey, privateKey } = generateTestKeyPair(alg);
+  const rawPub = resolvePublicKeyInput(publicKey).raw;
   const signer: NoteSigner = {
     name,
     publicKey: rawPub,
+    alg,
     sign: (bytes: Uint8Array): Uint8Array => new Uint8Array(nodeSign(null, bytes, privateKey)),
   };
   return {
     signer,
-    verifier: { name, publicKey: rawPub },
+    verifier: { name, publicKey: rawPub, alg },
     publicKey: rawPub,
     privateKey,
   };

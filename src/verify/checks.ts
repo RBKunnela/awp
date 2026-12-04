@@ -15,16 +15,19 @@
  * Checks, in the order the verifier runs them:
  *  1. `schema`        — the predicate is a structurally-valid WitnessRecord (AW-1).
  *  2. `profile`       — the record meets its profile's minimums (AW-1 profiles).
- *  3. `signature`     — the DSSE Ed25519 signature verifies over PAE (AW-2);
+ *  3. `signature`     — every pinned key (Ed25519 and/or ML-DSA) verifies a DSSE
+ *                       signature over PAE (AW-2), and the algorithm policy
+ *                       (`requireAlgs`) holds;
  *                       implies the in-toto Statement shape + subject binding,
  *                       which AW-2's `verifyEnvelope` checks before returning.
  *  4. `claim-class`   — every verification carries a valid honesty-boundary
  *                       claim_class, and the record does not overclaim.
  *  5. `chain-link`    — `chain.prev_record_hash` matches the supplied
  *                       predecessor (when one is supplied), else is well-formed.
- *  6. `checkpoint`    — when a signed C2SP checkpoint is present, its note
- *                       signature verifies and the root it commits is returned as
- *                       authoritative (AW-4). "Not present" is reported, not skipped.
+ *  6. `checkpoint`    — when a signed C2SP checkpoint is present, every pinned
+ *                       log key verifies its note signature line and the root
+ *                       it commits is returned as authoritative (AW-4). "Not
+ *                       present" is reported, not skipped.
  *  7. `inclusion`     — when an RFC 9162 inclusion proof is present, the record's
  *                       leaf hash matches and folds to the signed checkpoint root
  *                       (AW-4). "Not present" is reported, not skipped.
@@ -39,7 +42,13 @@
  */
 
 import { createHash } from 'node:crypto';
-import { createPublicKey, type KeyObject } from 'node:crypto';
+import {
+  ALG_INFO,
+  algForRawPublicKey,
+  resolvePublicKeyInput,
+  type ResolvedPublicKey,
+  type SignatureAlg,
+} from '../crypto/keys.js';
 import {
   CLAIM_CLASSES,
   validateRecordAndProfile,
@@ -74,29 +83,22 @@ import type { FullReceipt, WireInclusionProof } from '../ops/index.js';
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 
 /**
- * Normalize any accepted public-key form (KeyObject, raw 32 bytes, base64
- * string, PEM string) to the raw 32-byte Ed25519 key for bytewise comparison.
- * Hardening helper for pin-or-fail checks.
+ * Normalize any accepted public-key form (KeyObject, raw bytes, base64 string
+ * of raw bytes, PEM string) to a resolved key (algorithm + raw bytes) for
+ * bytewise pin-or-fail comparison. A bare string without a PEM header is read
+ * as base64 of the raw key.
  */
-function publicKeyToRaw32(key: PublicKeyInput): Uint8Array {
-  if (typeof key === 'string') {
-    const trimmed = key.trim();
-    if (trimmed.includes('BEGIN')) {
-      const der = createPublicKey(trimmed).export({ type: 'spki', format: 'der' }) as Buffer;
-      return new Uint8Array(der.subarray(der.length - 32));
-    }
-    const raw = Buffer.from(trimmed, 'base64');
-    if (raw.length !== 32) throw new Error(`Ed25519 raw key must be 32 bytes (got ${raw.length})`);
-    return new Uint8Array(raw);
+function resolvePinnedKey(key: PublicKeyInput): ResolvedPublicKey {
+  if (typeof key === 'string' && !key.includes('BEGIN')) {
+    return resolvePublicKeyInput(new Uint8Array(Buffer.from(key.trim(), 'base64')));
   }
-  if (key instanceof Uint8Array) {
-    if (key.length !== 32) throw new Error(`Ed25519 raw key must be 32 bytes (got ${key.length})`);
-    return key;
-  }
-  // KeyObject
-  const ko = key as KeyObject;
-  const der = ko.export({ type: 'spki', format: 'der' }) as Buffer;
-  return new Uint8Array(der.subarray(der.length - 32));
+  return resolvePublicKeyInput(key);
+}
+
+/** `T | readonly T[] | undefined` → `readonly T[]`. */
+function asKeyList(value: PublicKeyInput | readonly PublicKeyInput[] | undefined): readonly PublicKeyInput[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? (value as readonly PublicKeyInput[]) : [value as PublicKeyInput];
 }
 
 /** Constant-time-ish bytewise equality for two same-length byte strings. */
@@ -127,8 +129,8 @@ export interface CheckResult {
  * hash to confirm the per-record chain link.
  */
 export interface CheckContext {
-  /** The Ed25519 public key the DSSE envelope must verify against. */
-  publicKey: PublicKeyInput;
+  /** The pinned public key(s) the DSSE envelope must verify against (all of them). */
+  publicKey: PublicKeyInput | readonly PublicKeyInput[];
   /**
    * Optional expected predecessor hash. When supplied, the chain-link check
    * asserts `record.chain.prev_record_hash === expectedPrevRecordHash`. When
@@ -205,14 +207,16 @@ export function checkSchemaAndProfile(predicate: unknown): {
  * is returned on success.
  *
  * @param envelope - The DSSE envelope (already JSON-parsed).
- * @param publicKey - The Ed25519 public key the envelope must verify against.
+ * @param publicKey - The pinned public key(s); every one must verify.
+ * @param requireAlgs - Algorithms that must be among the pinned keys.
  * @returns The named checks plus `{ record, statement }` when fully valid.
  */
 export function checkSignature(
   envelope: unknown,
-  publicKey: PublicKeyInput,
+  publicKey: PublicKeyInput | readonly PublicKeyInput[],
+  requireAlgs: readonly SignatureAlg[] = [],
 ): { checks: CheckResult[]; record?: WitnessRecord; statement?: WitnessStatement } {
-  const result = verifyEnvelope(envelope, publicKey);
+  const result = verifyEnvelope(envelope, publicKey, { requireAlgs });
   // verifyEnvelope already returns named { name, ok, reason } checks — reuse them.
   if (result.ok) {
     return { checks: result.checks, record: result.record, statement: result.statement };
@@ -436,20 +440,25 @@ function auditPathLength(index: number, total: number): number {
  *
  * PIN-OR-FAIL (hardening): a checkpoint-bearing receipt with NO pinned log key
  * FAILS — the receipt must not supply the key its own transparency claim rests
- * on (F1 forgery class). When a key IS pinned, the embedded `publicKeyB64`
- * must be exactly the pinned key (bytewise), the note signature must verify
- * against it, and the origin must equal `expectedLogOrigin` when set.
- * "Checkpoint absent" remains an explicit passing line.
+ * on (F1 forgery class). When keys ARE pinned, the embedded `publicKeyB64`
+ * must be exactly one of the pinned keys (bytewise), EVERY pinned key must
+ * verify its own signature line on the note (a hybrid checkpoint pins an
+ * Ed25519 and an ML-DSA key; stripping either line fails), every algorithm in
+ * `requireAlgs` must be among the pinned keys, and the origin must equal
+ * `expectedLogOrigin` when set. "Checkpoint absent" remains an explicit
+ * passing line.
  *
  * @param receipt - The full receipt (may carry a `checkpoint` block).
- * @param pinnedLogKey - The operator-pinned log Ed25519 public key.
+ * @param pinnedLogKey - The operator-pinned log public key(s).
  * @param expectedLogOrigin - The expected log origin, when pinning it.
+ * @param requireAlgs - Algorithms that must be among the pinned log keys.
  * @returns The `checkpoint` check plus the verified root bytes when present+valid.
  */
 export function checkCheckpoint(
   receipt: FullReceipt,
-  pinnedLogKey?: PublicKeyInput,
+  pinnedLogKey?: PublicKeyInput | readonly PublicKeyInput[],
   expectedLogOrigin?: string,
+  requireAlgs: readonly SignatureAlg[] = [],
 ): { check: CheckResult; rootHex?: string } {
   const cp = receipt.checkpoint;
   if (cp === undefined || cp === null) {
@@ -474,13 +483,20 @@ export function checkCheckpoint(
   } catch (err) {
     return { check: { name: 'checkpoint', ok: false, reason: `checkpoint publicKeyB64 invalid: ${(err as Error).message}` } };
   }
-  if (pub.length !== 32) {
-    return { check: { name: 'checkpoint', ok: false, reason: `checkpoint public key must be 32 raw bytes (got ${pub.length})` } };
+  if (algForRawPublicKey(pub) === undefined) {
+    return {
+      check: {
+        name: 'checkpoint',
+        ok: false,
+        reason: `checkpoint public key must be a raw Ed25519 (32 B) or ML-DSA key (got ${pub.length} bytes)`,
+      },
+    };
   }
 
   // PIN-OR-FAIL: without an operator-pinned log key, a checkpoint block is
   // attacker-supplied trust and MUST fail. The embedded key alone proves nothing.
-  if (pinnedLogKey === undefined) {
+  const pinnedInputs = asKeyList(pinnedLogKey);
+  if (pinnedInputs.length === 0) {
     return {
       check: {
         name: 'checkpoint',
@@ -489,20 +505,38 @@ export function checkCheckpoint(
       },
     };
   }
-  let pinnedPub: Uint8Array;
-  try {
-    pinnedPub = publicKeyToRaw32(pinnedLogKey);
-  } catch (err) {
-    return { check: { name: 'checkpoint', ok: false, reason: `pinned log key invalid: ${(err as Error).message}` } };
+  const pinned: ResolvedPublicKey[] = [];
+  for (const input of pinnedInputs) {
+    try {
+      const key = resolvePinnedKey(input);
+      if (!pinned.some((k) => k.alg === key.alg && bytesEqual(k.raw, key.raw))) pinned.push(key);
+    } catch (err) {
+      return { check: { name: 'checkpoint', ok: false, reason: `pinned log key invalid: ${(err as Error).message}` } };
+    }
   }
-  if (!bytesEqual(pub, pinnedPub)) {
+  if (!pinned.some((k) => bytesEqual(pub, k.raw))) {
     return {
       check: {
         name: 'checkpoint',
         ok: false,
-        reason: 'checkpoint public key does not match the pinned log key (possible forgery: receipt carries a different log key)',
+        reason:
+          pinned.length === 1
+            ? 'checkpoint public key does not match the pinned log key (possible forgery: receipt carries a different log key)'
+            : 'checkpoint public key matches none of the pinned log keys (possible forgery: receipt carries a different log key)',
       },
     };
+  }
+  for (const alg of requireAlgs) {
+    if (!pinned.some((k) => k.alg === alg)) {
+      const label = ALG_INFO[alg].label;
+      return {
+        check: {
+          name: 'checkpoint',
+          ok: false,
+          reason: `policy requires an ${label} checkpoint signature but no ${label} log key is pinned`,
+        },
+      };
+    }
   }
   if (expectedLogOrigin !== undefined && cp.keyName !== expectedLogOrigin) {
     return {
@@ -514,7 +548,10 @@ export function checkCheckpoint(
     };
   }
 
-  const noteResult = verifyNote(cp.note, { name: cp.keyName, publicKey: pub });
+  const noteResult = verifyNote(
+    cp.note,
+    pinned.map((k) => ({ name: cp.keyName, publicKey: k.raw, alg: k.alg })),
+  );
   if (!noteResult.ok) {
     const failed = noteResult.checks.find((c) => !c.ok);
     return {
@@ -543,11 +580,13 @@ export function checkCheckpoint(
     };
   }
 
+  const sigNote =
+    pinned.length > 1 ? ` (signed by ${pinned.map((k) => ALG_INFO[k.alg].label).join(' + ')})` : '';
   return {
     check: {
       name: 'checkpoint',
       ok: true,
-      reason: `signed checkpoint for "${parsed.checkpoint.origin}" verified: size ${parsed.checkpoint.size}, root ${signedRootHex.slice(0, 12)}…`,
+      reason: `signed checkpoint for "${parsed.checkpoint.origin}" verified: size ${parsed.checkpoint.size}, root ${signedRootHex.slice(0, 12)}…${sigNote}`,
     },
     rootHex: signedRootHex,
   };
