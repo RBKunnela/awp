@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Fix: receipts for the last leaf of a tree failed `inclusion`.** The verifier's
+audit-path depth check (0.3.0 hardening F4) computed depth 0 whenever the leaf
+was the last leaf of the tree (leaf 1 of 2, leaf 4 of 5, …), so honest
+receipts from checkpoint-per-receipt producers failed from the second receipt
+on. The check now uses `inclusionPathLength(index, size)` (new export from
+`log`), which walks the same subtree split as `buildInclusionProof` and is
+tested against it for every leaf of trees 1..70. Wrong-depth proofs are still
+rejected.
+
 **Post-quantum hybrid signatures (Ed25519 + ML-DSA-87).** Additive and
 wire-compatible; see `docs/spec/AWP-PQ-hybrid.md`.
 
