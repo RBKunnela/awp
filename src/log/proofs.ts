@@ -106,6 +106,41 @@ export function buildInclusionProof(entries: Uint8Array[], index: number): Inclu
 }
 
 /**
+ * The exact RFC 9162 audit-path length for leaf `index` in a tree of `size`
+ * leaves — the number of siblings {@link buildInclusionProof} produces. It walks
+ * the same subtree split (left subtree = largest power of two below the size),
+ * counting one sibling per split, without hashing anything.
+ *
+ * @param index - 0-based leaf index (`0 <= index < size`).
+ * @param size - Tree size (`>= 1`).
+ * @returns The audit-path length (0 for a one-leaf tree).
+ * @throws {RangeError} If `index` / `size` are not integers with `0 <= index < size`.
+ *
+ * @example
+ * inclusionPathLength(1, 2); // 1 — the last leaf of a 2-leaf tree has one sibling
+ * inclusionPathLength(4, 5); // 1
+ */
+export function inclusionPathLength(index: number, size: number): number {
+  if (!Number.isInteger(index) || !Number.isInteger(size) || index < 0 || index >= size) {
+    throw new RangeError(`leaf index ${index} out of range for tree of size ${size}`);
+  }
+  let depth = 0;
+  let i = index;
+  let n = size;
+  while (n > 1) {
+    const k = largestPowerOfTwoBelow(n);
+    if (i < k) {
+      n = k;
+    } else {
+      i -= k;
+      n -= k;
+    }
+    depth += 1;
+  }
+  return depth;
+}
+
+/**
  * Recursive helper: the audit path for leaf `index` within `entries` (a subtree
  * of size `entries.length`). The path is ordered LEAF-FIRST (closest sibling
  * first), matching {@link verifyInclusion}'s fold order.

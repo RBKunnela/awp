@@ -71,6 +71,7 @@ import type {
 import {
   fromHex,
   hashLeaf,
+  inclusionPathLength,
   toHex,
   verifyInclusion,
   verifyNote,
@@ -389,7 +390,7 @@ function parseWireInclusion(
     return { ok: false, reason: `inclusion.siblings length ${wire.siblings.length} exceeds the maximum ${MAX_SIBLINGS}` };
   }
   // Exact depth for (leafIndex, treeSize) per RFC 9162 §2.1.3.2.
-  const expectedDepth = auditPathLength(wire.leafIndex, wire.treeSize);
+  const expectedDepth = inclusionPathLength(wire.leafIndex, wire.treeSize);
   if (wire.siblings.length !== expectedDepth) {
     return { ok: false, reason: `inclusion.siblings length ${wire.siblings.length} does not equal the RFC 9162 audit-path depth ${expectedDepth} for leaf ${wire.leafIndex} of ${wire.treeSize}` };
   }
@@ -412,22 +413,6 @@ function parseWireInclusion(
       siblings,
     },
   };
-}
-
-/**
- * The RFC 9162 §2.1.3.2 audit-path length for leaf `index` in a tree of
- * `total` leaves: the number of sibling hashes a honest proof carries.
- */
-function auditPathLength(index: number, total: number): number {
-  let depth = 0;
-  let fn = index;
-  let sn = total - 1;
-  while (fn !== sn) {
-    fn = Math.floor(fn / 2);
-    sn = Math.floor(sn / 2);
-    depth++;
-  }
-  return depth;
 }
 
 /**
